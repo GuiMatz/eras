@@ -90,14 +90,14 @@ window.ROSTER = [
   "img": "assets/lead/h.png"
  },
  {
-  "n": "Reino do Enzo",
+  "n": "Reino do Enzo Nunes",
   "col": [
    128,
    0,
    0
   ],
   "flag": "assets/flags/i.png",
-  "ln": "Enzo",
+  "ln": "Enzo Nunes",
   "img": "assets/lead/i.png",
   "rm": true
  },

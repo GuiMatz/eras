@@ -35,7 +35,7 @@ O motor foi escrito do zero, sem frameworks: cerca de 5 mil linhas de JavaScript
 | Mundo Atual: 250 nações e seus chefes de Estado | Império Romano (ano 117) | Potências Continentais |
 | Estados do Brasil: as 27 unidades federativas | Era das Navegações (1500) | Europa, Ásia, África, Américas e Oceania |
 | Cidades-Estado: as 200 maiores cidades | Guerras Napoleônicas (1805) | Mundo em 2150: blocos supranacionais |
-| | Brasil Império (1822) | Reino IOS e IOS no Mundo: reinos de uma comunidade de amigos |
+| | Brasil Império (1822) | Reino IOS e IOS no Mundo: reinos de uma comunidade de amigos (ative em Opções → Mapas da comunidade) |
 | | Primeira e Segunda Guerra Mundial | |
 | | Guerra Fria (1962) | |
 | | Regiões do Brasil | |
@@ -70,6 +70,8 @@ O motor foi escrito do zero, sem frameworks: cerca de 5 mil linhas de JavaScript
 - **IA de guerra e diplomacia:** orçamento, rivalidades, cansaço de guerra, cessar-fogo e tratados de paz. Alianças se formam e se dissolvem.
 - **Mapas gerados por scripts** (`tools/build-map.mjs`, `tools/build-nations.mjs`) a partir de dados geográficos abertos.
 - **Ilha procedural:** o cenário Reino IOS gera uma ilha vetorial a partir de uma semente, com litoral idêntico para cada reino.
+- **Geopolítica viva:** paz pelas linhas de frente, vassalos, descolonização, coalizões contra quem conquista demais, sobre-extensão e paz em separado dentro de alianças.
+- **Metas no Modo Jogar:** quatro objetivos para 50 anos, com nota de S a D, relatório do mês, painel de frentes e chance de vitória antes de cada ataque.
 - **Histórico permanente:** campeões, líderes e eventos nunca são apagados. As séries antigas perdem resolução em vez de serem cortadas.
 - **Balanceamento por simulação em massa:** Monte Carlo e partidas longas sem interface (`tools/monte-carlo.cjs`, `tools/longrun.cjs`).
 - **Desempenho:** bandeiras convertidas em bitmap uma única vez e contornos dos países em cache. Há um modo de benchmark embutido (`index.html?bench=<cenário>`).
@@ -90,6 +92,8 @@ Não precisa instalar nada:
 node tools/test-all.cjs           # motor + interface (usa o Microsoft Edge sem janela)
 node tools/test-all.cjs --rapido  # só o motor, sem navegador
 ```
+
+Para gerar a versão de publicação (`dist/publicar`: ERAS.exe para Windows e a versão web em zip): `node tools/build-release.cjs`.
 
 Cada cenário é criado e simulado por 10 anos. Os testes procuram números inválidos, conferem salvar/carregar e rodam o autoteste da interface.
 

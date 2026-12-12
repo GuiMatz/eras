@@ -249,11 +249,11 @@ function mkCiv(g, id, n, col, extra) {
     leader: { n: pick(g, NAMES), img: null, atk: 0, eco: 0 }, per: { agg: .3 + R(g) * .7, cau: R(g), dip: R(g) }, plan: null, rival: null, gold_age: 0, festival: 0, score: 0, won: [], flags: {}, h: []
   }, extra || {});
 }
-function newGame(o) {
+function newGame(o) { setCID(o);
   const seed = o.seed | 0, nCiv_ = (o.roster || []).filter(r => !r.rm).length + (o.realms || 0), m = o.ilha ? genIsland(seed, o.nProv || 300, nCiv_, o.startP || 5) : genMap(seed, o.nProv || 300);
   const g = { ini: null, s: seed ^ 0x51ed27, seed, nProv: o.nProv || 300, turn: 0, startY: o.startY || 2026, diff: o.diff || 1, player: -1, c: [], p: [], rel: [], dip: {}, wars: [], al: {}, alN: 1, wN: 1, orders: [], log: [], inbox: [], over: null, tl: [], flagsW: {}, council: null, even: o.even !== false, vic: o.vic || { dom: .6, year: 0 } };
   if (m.ilha) { g.ilha = { nC: nCiv_, Kc: o.startP || 5 }; g.view = m.view; } g.c.push(mkCiv(g, NEU, 'Terras Livres', [150, 150, 140], { alive: false })); g.c.push(mkCiv(g, REB, 'Rebeldes', [40, 40, 40], { alive: false }));
-  (o.roster || []).filter(r => !r.rm).forEach(r => { g.c.push(mkCiv(g, g.c.length, r.n, r.col, { flag: r.flag, bonga: 1, leader: { n: r.ln, img: r.img, ini: r.ini, atk: 0, eco: 0 } })); });
+  (o.roster || []).filter(r => !r.rm).forEach(r => { g.c.push(mkCiv(g, g.c.length, r.n, r.col, { flag: r.flag, bonga: 1, ...(r.gov ? { ideo: r.gov, fixGov: 1 } : {}), leader: { n: r.ln, img: r.img, ini: r.ini, atk: 0, eco: 0 } })); });
   for (let i = 0; i < (o.realms || 0); i++) {
     const col = [40 + ri(g, 0, 200), 40 + ri(g, 0, 200), 40 + ri(g, 0, 200)];
     g.c.push(mkCiv(g, g.c.length, 'Reino de ' + pick(g, SYL) + pick(g, END), col, { bands: [col, [ri(g, 0, 255), ri(g, 0, 255), ri(g, 0, 255)], [250, 250, 245]] }));
@@ -297,8 +297,8 @@ function newGame(o) {
   return g;
 }
 function attach(g, m) { Object.defineProperty(g, 'map', { value: m || (g.scn ? scnMap(g.scn.map) : g.ilha ? genIsland(g.seed, g.nProv, g.ilha.nC, g.ilha.Kc) : genMap(g.seed, g.nProv)), enumerable: false, writable: true }); indexProvs(g); rebuildW(g); }
-function save(g) { return JSON.stringify(g); }
-function load(s) { const g = JSON.parse(s); setRelig(g.relR); attach(g); return g; }
+function save(g) { g._ixo = {}; for (const k in g.ix) g._ixo[k] = [...g.ix[k]]; const r = JSON.stringify(g); delete g._ixo; return r; }
+function load(s) { const g = JSON.parse(s); setCID(g); setRelig(g.relR); attach(g); if (g._ixo) { for (const k in g._ixo) g.ix[k] = new Set(g._ixo[k]); delete g._ixo; } return g; }
 const lv = (p, k) => (p.ci && p.ci[k]) || 0, cm = (p, k, v) => 1 + lv(p, k) * v;
 const isH = (g, c) => g.humans.includes(c);
 function indexProvs(g) { const ix = {}; for (const p of g.p) { let v = p.own; if (!ix[v]) ix[v] = new Set(); ix[v].add(p.id); Object.defineProperty(p, 'own', { enumerable: true, configurable: true, get() { return v; }, set(n) { if (n === v) return; const C_ = g._c; if (C_) { if (C_.ic) { C_.ic[v] = C_.ic[n] = undefined; } if (C_.st) { C_.st[v] = C_.st[n] = undefined; } } ix[v] && ix[v].delete(p.id); (ix[n] || (ix[n] = new Set())).add(p.id); v = n; } }); } Object.defineProperty(g, 'ix', { value: ix, enumerable: false, configurable: true, writable: true }); Object.defineProperty(g, '_c', { value: null, enumerable: false, configurable: true, writable: true }); }
@@ -351,8 +351,20 @@ function income(g, c) {
   return { tax, prod, trib, paid, upk, inte, gross: tax + prod + trib - paid, net: tax + prod + trib - paid - upk - inte };
 }
 const techCost = l => 120 * Math.pow(Math.max(l, 15), 1.95) * (l > 30 ? Math.pow(1.3, l - 30) : 1);
-function ageName(k) { let n = AGES[0][1]; for (const a of AGES) if (k.tech >= a[0]) n = a[1]; return n; }
-const dateStr = g => { const m = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']; return m[g.turn % 12] + ' ' + (g.startY + Math.floor(g.turn / 12)); };
+function ageName(k, g) { const t = g && g.scn ? Math.min(k.tech, techA(year(g)) + 1) : k.tech; let n = AGES[0][1]; for (const a of AGES) if (t >= a[0]) n = a[1]; return n; }
+/* artigos e contracoes com nomes de nacoes: "do Brasil", "da Rússia", "dos Estados Unidos", "de Portugal" */
+const ART_NONE = new Set(['Portugal', 'Israel', 'Angola', 'Moçambique', 'Cuba', 'Andorra', 'Mônaco', 'Malta', 'Singapura', 'Taiwan', 'Honduras', 'Madagascar', 'Macau', 'Chipre', 'Barbados', 'Granada', 'Jamaica', 'Belize', 'Samoa', 'Tonga', 'Fiji', 'Kiribati', 'Tuvalu', 'Nauru', 'Palau', 'Vanuatu', 'Luxemburgo', 'Liechtenstein', 'Gibraltar', 'Mianmar', 'Aruba', 'Curaçao', 'Alagoas', 'Goiás', 'Pernambuco', 'Sergipe', 'Rondônia', 'Roraima', 'Tocantins', 'Minas', 'Roma', 'Atenas', 'Esparta', 'Cartago', 'Veneza', 'Gênova', 'Florença']);
+const ART_M = /^(Reino|Império|Sultanato|Califado|Principado|Grão|Ducado|Canato|Emirado|Xogunato|Estado|Território|Protetorado|Domínio|Raj|Vice|Governo|Comando|Conselho|Bloco|Pacto|Eleitorado|Arcebispado|Bispado|Patriarcado|Senado|Mandato|Condado|Marquesado|Exarcado|Despotado|Imamato|Shogunato|Tsarado|Czarado|Khanato|Ilcanato|Beilhique|Beylik|Clã|Povo|Chefado|Senhorio|Brasil|Japão|Canadá|Iraque|Irã|Egito|México|Peru|Chile|Paraguai|Uruguai|Equador|Haiti|Panamá|Sudão|Congo|Gabão|Níger|Mali|Chade|Togo|Benin|Marrocos|Iêmen|Líbano|Nepal|Butão|Laos|Vietnã|Camboja|Cazaquistão|Paquistão|Afeganistão|Turcomenistão|Usbequistão|Quirguistão|Tadjiquistão|Azerbaijão|Sri|Vaticano|Kuwait|Catar|Bahrein|Omã|Brunei|Quênia|Malawi|Zimbábue|Botsuana|Lesoto|Essuatíni|Senegal|Burundi|Ruanda|Djibuti|Suriname|Timor|Cabo|Kosovo|Montenegro|Acre|Amapá|Amazonas|Ceará|Espírito|Maranhão|Mato|Pará|Paraná|Piauí|Rio|Distrito|Tocantins|Norte|Nordeste|Sul|Sudeste|Centro)/;
+let CID = false; /* cenario de cidades: sem artigos (atualizado em newGame/load/endTurn) */
+const setCID = g => { CID = !!(g && g.scn && g.scn.kind === 'cid'); };
+function artN(n, g) { if (!n) return ''; if (g ? g.scn && g.scn.kind === 'cid' : CID) return ''; const w = n.split(/[\s-]/)[0];
+  if (ART_NONE.has(w) || /^(São|Santa|Santo|Nova York)/.test(n)) return ''; if (/^(Estados|Emirados|Países|Camarões|Bálcãs|Domínios|Reinos|Canatos|Sultanatos|Siberianos|Sámis|Ainus|Citas|Rajputs|Sikhs|Coqs|Alanos|Curônios)$/.test(w)) return 'os'; if (/^(Filipinas|Ilhas|Bahamas|Maldivas|Seicheles|Comores|Antilhas|Guianas|Malvinas|Cidades|Índias|Províncias)$/.test(w)) return 'as';
+  if (ART_M.test(w)) return 'o'; if (/^(República|Confederação|Federação|União|Liga|Comunidade|Monarquia|Dinastia|Ordem|Grande|Coreia|Guiné|Costa|Nova|Arábia|Alta|Baixa|Prússia|Áustria|Hungria)/.test(w)) return 'a';
+  return /a$/.test(w) ? 'a' : 'o'; }
+const deN = n => { const a = artN(n); return (a ? 'd' + a : 'de') + ' ' + n; }, emN = n => { const a = artN(n); return (a ? 'n' + a : 'em') + ' ' + n; }, aN = n => { const a = artN(n); return (a === 'o' ? 'ao' : a === 'a' ? 'à' : a === 'os' ? 'aos' : a === 'as' ? 'às' : 'a') + ' ' + n; };
+
+const nN = n => { const a = artN(n); return (a ? a + ' ' : '') + n; }, joinE = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1];
+const dateStr = g => { const m = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']; const t = Math.floor(+g.turn || 0); return m[((t % 12) + 12) % 12] + ' ' + (g.startY + Math.floor(t / 12)); };
 const year = g => g.startY + Math.floor(g.turn / 12);
 
 /* ---------- AÇÕES ---------- */
@@ -395,7 +407,7 @@ function colonize(g, c, pid) { if (g.opt && g.opt.noCol && g.outP && g.outP.incl
   k.gold -= cost; const luck = .8 + R(g) * .45, win = A > N * luck * 1.25 || R(g) < clamp((A / (N * luck) - 1.1) * 2, 0, 1), loss = Math.round(N * luck * clamp(N / A, .25, 1) * (win ? .75 : 1.1) / Math.max(1, T * .8));
   /* baixas saem do exercito proporcionalmente */ { const mine = provs(g, c).filter(q => q.ctrl === c && (q.a[c] || 0) > 0), tot = mine.reduce((s_, q) => s_ + q.a[c], 0) || 1; for (const q of mine) q.a[c] = Math.max(0, q.a[c] - loss * q.a[c] / tot); }
   if (!win) { p.natW = (p.natW == null ? 1 : p.natW) * .85; log(g, 'Os nativos de ' + p.n + ' repeliram a expedição de ' + k.n + ' (' + loss + ' baixas).', '', c); return 'A expedição foi repelida pelos nativos (' + loss + ' baixas). Eles ficaram mais fracos para a próxima tentativa.'; }
-  p.own = p.ctrl = c; p.core = [c]; p.st = .4; p.pop = Math.max(200, p.pop * .88); p.natW = null; const gar = Math.min(Math.round((av - loss) * .15), 800); if (gar > 0) { const src = provs(g, c).filter(q => q.ctrl === c && (q.a[c] || 0) > gar).sort((x, y) => y.a[c] - x.a[c])[0]; if (src) { src.a[c] -= gar; p.a[c] = (p.a[c] || 0) + gar; } }
+  p.own = p.ctrl = c; p.core = [c]; p.st = .4; p.pop = Math.max(200, p.pop * .88); p.natW = null; p.colT = g.turn; /* colonia nova: 30 anos antes de poder se emancipar */ const gar = Math.min(Math.round((av - loss) * .15), 800); if (gar > 0) { const src = provs(g, c).filter(q => q.ctrl === c && (q.a[c] || 0) > gar).sort((x, y) => y.a[c] - x.a[c])[0]; if (src) { src.a[c] -= gar; p.a[c] = (p.a[c] || 0) + gar; } }
   log(g, k.n + ' venceu os nativos e colonizou ' + p.n + ' (' + loss + ' baixas).', '', c); return null;
 }
 function invest(g, c, pid, kind) { const p = g.p[pid], k = g.c[c]; if (p.own !== c) return 'Não é sua.'; const cost = 110; if (k.gold < cost) return 'Ouro insuficiente.'; k.gold -= cost; if (kind === 'dev') { dvAdd(p, .02); p.dev = clamp(p.dev + .02, 0, 1); } else p.eco += 150 * (1 + p.dev * .5) * eraF(g); return null; }
@@ -404,9 +416,9 @@ function festival(g, c) { const k = g.c[c]; if (k.gold < 130 || k.festival > 0) 
 function loan(g, c, a) { const k = g.c[c]; const cap = Math.max(200, income(g, c).gross * 14); if (k.loan + a > cap) return 'Limite de crédito.'; k.loan += a; k.gold += a; k.infl = clamp(k.infl + .001, 0, .5); return null; }
 function repay(g, c, a) { const k = g.c[c]; a = Math.min(a, k.loan, k.gold); k.gold -= a; k.loan -= a; return null; }
 function moveCap(g, c, pid) { const k = g.c[c], p = g.p[pid]; if (p.own !== c || k.gold < 300) return 'Indisponível.'; k.gold -= 300; k.cap = pid; return null; }
-function setIdeo(g, c, id) { const k = g.c[c]; if (k.ideo === id) return 'Já é esse governo.'; if (k.gold < 240) return 'Ouro insuficiente.'; k.gold -= 240; k.ideo = id; provs(g, c).forEach(p => p.st = clamp(p.st - .18, 0, 1)); log(g, k.n + ' adotou ' + IDEO[id].n + '.', 'pol', c); return null; }
+function setIdeo(g, c, id) { const k = g.c[c]; if (k.fixGov) return 'Governo fixo.'; if (k.ideo === id) return 'Já é esse governo.'; if (k.gold < 240) return 'Ouro insuficiente.'; k.gold -= 240; k.ideo = id; provs(g, c).forEach(p => p.st = clamp(p.st - .18, 0, 1)); log(g, k.n + ' adotou ' + IDEO[id].n + '.', 'pol', c); return null; }
 function spendSkill(g, c, s) { const k = g.c[c]; if (k.skP <= 0) return 'Sem pontos.'; k.skP--; k.sk[s]++; return null; }
-function relCh(g, a, b, v) { if (a < 2 || b < 2) return; const n = clamp(g.rel[a][b] + v, -100, 100); g.rel[a][b] = g.rel[b][a] = n; }
+function relCh(g, a, b, v) { if (a < 2 || b < 2) return; const n = clamp(Math.round(g.rel[a][b] + v), -100, 100); g.rel[a][b] = g.rel[b][a] = n; }
 
 function canDeclare(g, a, b) {
   if (a === b || !g.c[b].alive) return 'Alvo inválido.'; if (atWar(g, a, b)) return 'Já em guerra.'; if (hasD(g, a, b, 'truce')) return 'Trégua ativa.'; if (friendly(g, a, b)) return 'Desfaça a aliança ou vassalagem antes.';
@@ -416,17 +428,17 @@ function declareWar(g, a, b, why) {
   const err = canDeclare(g, a, b); if (err) return err; const ka = g.c[a], kb = g.c[b];
   if (hasD(g, a, b, 'nap')) { ka.inf += 18; dip(g, a, b).nap = 0; for (const o of g.c) if (o.alive && o.id > 1 && o.id !== a) relCh(g, a, o.id, -6); }
   const w = { id: g.wN++, a: [a], b: [b], t: g.turn, sc: 0, why: why || '' }; g.wars.push(w);
-  const addD = x => { if (x !== a && !w.b.includes(x) && !w.a.includes(x) && g.c[x].alive) w.b.push(x); };
-  const addA = x => { if (x !== b && !w.a.includes(x) && !w.b.includes(x) && g.c[x].alive) w.a.push(x); };
+  const addD = x => { if (x !== a && !w.b.includes(x) && !w.a.includes(x) && g.c[x].alive && !w.a.some(y => friendly(g, x, y))) w.b.push(x); };
+  const addA = x => { if (x !== b && !w.a.includes(x) && !w.b.includes(x) && g.c[x].alive && !w.b.some(y => friendly(g, x, y))) w.a.push(x); };
   for (const o of g.c) { if (!o.alive || o.id < 2) continue; if (o.lord === b) addD(o.id); if (o.lord === a) addA(o.id); if (hasD(g, b, o.id, 'dp') || (hasD(g, b, o.id, 'gua') && o.id !== a)) addD(o.id); }
-  for (const o of g.c) { if (!o.alive || o.id < 2) continue; if (kb.ally != null && o.ally === kb.ally && o.id !== b && o.id !== a) addD(o.id); else if (ka.ally != null && o.ally === ka.ally && o.id !== a && !w.b.includes(o.id)) { if (isH(g, o.id)) { g.inbox.push({ to: o.id, k: 'call', title: 'Chamado às armas', text: ka.n + ' pediu sua ajuda contra ' + kb.n + '.', w: w.id }); } else if (R(g) < .55 + o.per.agg * .35) addA(o.id); } }
-  ka.inf += 6; relCh(g, a, b, -45); rebuildW(g);
-  log(g, ka.n + ' declarou guerra a ' + kb.n + (why ? ' (' + why + ')' : '') + '!', 'war', a); evict(g); return null;
+  for (const o of g.c) { if (!o.alive || o.id < 2) continue; if (kb.ally != null && o.ally === kb.ally && o.id !== b && o.id !== a) addD(o.id); else if (ka.ally != null && o.ally === ka.ally && o.id !== a && !w.b.includes(o.id)) { if (isH(g, o.id)) { g.inbox.push({ to: o.id, k: 'call', title: 'Chamado às armas', text: ka.n + ' pediu sua ajuda contra ' + nN(kb.n) + '.', w: w.id }); } else if (R(g) < .55 + o.per.agg * .35) addA(o.id); } }
+  ka.inf += 6; relCh(g, a, b, -45); rebuildW(g); for (const h of w.b) if (isH(g, h) && g.inbox) g.inbox.push({ to: h, k: 'warn', title: 'Guerra declarada!', text: ka.n + ' declarou guerra ' + (h === b ? 'a você' : aN(kb.n) + ', e você entrou no conflito como aliado') + (why ? ' (' + why + ')' : '') + '. Defenda as fronteiras: selecione uma província sua, recrute e mova tropas com o botão direito.' });
+  log(g, ka.n + ' declarou guerra ' + aN(kb.n) + (why ? ' (' + why + ')' : '') + '!', 'war', a); evict(g); return null;
 }
 function warScore(g, w) {
   let a = 0, b = 0, tA = 1, tB = 1;
   for (const p of g.p) { const v = 1 + p.dev; if (w.a.includes(p.own)) tA += v * (p.id === g.c[p.own].cap ? 3 : 1); else if (w.b.includes(p.own)) tB += v * (p.id === g.c[p.own].cap ? 3 : 1); if (p.ctrl === p.own) continue; if (w.a.includes(p.ctrl) && w.b.includes(p.own)) a += v * (p.id === g.c[p.own].cap ? 3 : 1); if (w.b.includes(p.ctrl) && w.a.includes(p.own)) b += v * (p.id === g.c[p.own].cap ? 3 : 1); }
-  /* como no AoH2: parte do territorio INIMIGO ocupada + batalhas */ return clamp(a / tB - b / tA + w.sc / Math.max(4000, (w.casu || 4000)), -1, 1);
+  /* como no AoH2: parte do territorio INIMIGO ocupada + batalhas */ return clamp(a / tB - b / tA + (+w.sc || 0) / Math.max(4000, (+w.casu || 4000)), -1, 1);
 }
 function linePeace(g, w) { if (w.a.concat(w.b).some(c => isH(g, c))) return applyPeace(g, w, 'sq', 'a'); const lim = {}, got = {}, cpt = new Set(); for (const c of w.a.concat(w.b)) { lim[c] = Math.floor(provs(g, c).length * ((g._few || 99) <= 4 ? .6 : .3)); got[c] = 0; if (capit(g, c, w.a.includes(c) ? w.b : w.a)) { cpt.add(c); lim[c] = 1e9; } } let n = 0; for (const p of g.p) { if (p.ctrl === p.own) continue; const ab = w.a.includes(p.ctrl) && w.b.includes(p.own), ba = w.b.includes(p.ctrl) && w.a.includes(p.own); if (!ab && !ba) continue; const L = g.c[p.own]; if (p.id === L.cap && provs(g, p.own).length > 2 && !cpt.has(p.own)) continue; if (got[p.own] >= Math.max(1, lim[p.own])) continue; got[p.own]++; g.c[p.ctrl].inf += 1; p.own = p.ctrl; p.st = clamp(p.st - .2, .05, 1); n++; } applyPeace(g, w, 'sq', 'a'); if (n) { const A = g.c[w.a[0]], B = g.c[w.b[0]], m = 'Cessar-fogo entre ' + A.n + ' e ' + B.n + ' nas linhas de frente: ' + n + (n === 1 ? ' território mudou' : ' territórios mudaram') + ' de dono.'; log(g, m, 'peace', A.id); if (w.big || rankTop(g, A.id) || rankTop(g, B.id)) tle(g, 'peace', m, A.id, A.cap); } }
 function applyPeace(g, w, type, winSide) {
@@ -449,7 +461,7 @@ function checkDead(g) { for (const k of g.c) if (!k.alive && k.h && k.h.length >
   for (const k of g.c) if (k.alive && k.id > 1 && !(g.ix[k.id] && g.ix[k.id].size)) {
     k.alive = false; k.dead = g.turn; g.dN = (g.dN || 0) + 1; log(g, k.n + ' deixou de existir.', 'big', k.id); tle(g, 'dead', k.n + ' deixou de existir.', k.id, k.cap);
     for (const p of g.p) { delete p.a[k.id]; if (p.ctrl === k.id) p.ctrl = p.own; }
-    for (const v of g.c) if (v.lord === k.id) v.lord = null; k.ally = null; k.lord = null;
+    for (const v of g.c) { if (v.lord === k.id) v.lord = null; if (v.tr) v.tr = v.tr.filter(x => x !== k.id); if (v.emb) v.emb = v.emb.filter(x => x !== k.id); } k.ally = null; k.lord = null;
     g.wars.forEach(w => { w.a = w.a.filter(x => x !== k.id); w.b = w.b.filter(x => x !== k.id); });
     g.wars = g.wars.filter(w => w.a.length && w.b.length); g.orders = g.orders.filter(o => o.c !== k.id); rebuildW(g); cleanAl(g);
   }
@@ -471,11 +483,11 @@ function accepts(g, kind, from, to, x) {
     case 'ally': return K.ally != null && F.ally != null ? false : r + dipp - inf + (th.v > .7 && th.id !== from ? 28 : 0) + (ratio > .6 ? 8 : -10) > 48;
     case 'acc': return r + dipp - inf > 22 && !atWar(g, to, from);
     case 'gua': return r > 30 && ratio > 1;
-    case 'vassal': return ratio > 4 && r + dipp > 14 && wmCount(g, to) === 0 || (ratio > 8);
+    case 'vassal': return !wmCount(g, to) && (ratio > 5 && r > 40 && r + dipp > 70 || ratio > 15 && r > 25 && th.v > .8 && th.id !== from);
     case 'union': return r > 70 && ratio > 3 && K.per.dip > .55;
     case 'gift': return true;
     case 'trade': return (x && x.give > 0 && x.get === 0) || (r > -20 && x && x.give >= x.get);
-    case 'ultimatum': return ratio > 2.2 && r > -60 && !wmCount(g, to) === false || ratio > 3;
+    case 'ultimatum': { if (ratio <= 5 || r <= -20) return false; const C = g._c || (buildCache(g), g._c), aF = (C.arm[from] || 0) + 1, aT = (C.arm[to] || 0) + 1; if (aF < aT * 3) return false; for (const o of g.c) if (o.alive && o.id > 1 && o.id !== from && (hasD(g, to, o.id, 'gua') || hasD(g, to, o.id, 'dp') || (K.ally != null && o.ally === K.ally)) && pw(g, o.id) + 1 > pF * .6) return false; return true; }
     case 'indep': return ratio > .8 || r > 60;
     default: return false;
   }
@@ -486,7 +498,7 @@ function action(g, kind, from, to, x) {
   if (kind !== 'indep' && atWar(g, from, to) && kind !== 'gift') return { e: 'Vocês estão em guerra.' };
   F.dp -= cost;
   switch (kind) {
-    case 'imp': relCh(g, from, to, 7 + ri(g, 0, 4)); return say(true, 'Relações melhoraram.');
+    case 'imp': { const r0 = g.rel[from][to], v = Math.round((7 + ri(g, 0, 4)) * (r0 > 40 ? .25 : r0 > 10 ? .55 : 1)); relCh(g, from, to, v); return say(true, 'Relações melhoraram (+' + v + ').'); }
     case 'ins': relCh(g, from, to, -18); return say(true, 'Insulto enviado.');
     case 'gift': { const a = Math.min(F.gold, x || 100); F.gold -= a; T_.gold += a; relCh(g, from, to, clamp(a / 18, 1, 30)); return say(true, 'Presente entregue.'); }
     case 'nap': if (!accepts(g, kind, from, to)) return say(false, T_.n + ' recusou.'); setD(g, from, to, 'nap', 36); relCh(g, from, to, 6); log(g, F.n + ' e ' + T_.n + ' assinaram não agressão.', 'dip', from); return say(true, 'Pacto assinado.');
@@ -494,14 +506,14 @@ function action(g, kind, from, to, x) {
     case 'acc': if (!accepts(g, kind, from, to)) return say(false, T_.n + ' recusou.'); setD(g, from, to, 'acc', 24); return say(true, 'Acesso militar concedido.');
     case 'gua': if (!accepts(g, kind, from, to)) return say(false, T_.n + ' recusou.'); setD(g, from, to, 'gua', 60); return say(true, 'Garantia dada.');
     case 'ally': { if (noAl(g)) return say(false, 'Este mapa não tem alianças.');
-      if (!accepts(g, kind, from, to)) return say(false, T_.n + ' recusou.'); let id = F.ally != null ? F.ally : T_.ally; if (id == null) { id = g.alN++; g.al[id] = { n: alName(g, from, to), m: [] }; }
+      if (!accepts(g, kind, from, to)) return say(false, T_.n + ' recusou.'); let id = F.ally != null ? F.ally : T_.ally; { const mem = (id != null && g.al[id] ? g.al[id].m : []).concat([F.id, T_.id]); if ([F.id, T_.id].some(x => mem.some(o => atWar(g, x, o)))) return say(false, T_.n + ' recusou: há membros em guerra entre si.'); } if (id == null) { id = g.alN++; g.al[id] = { n: alName(g, from, to), m: [] }; }
       for (const c of [F, T_]) { if (c.ally !== id) { c.ally = id; g.al[id].m.push(c.id); } } relCh(g, from, to, 14); log(g, F.n + ' e ' + T_.n + ' formaram aliança: ' + g.al[id].n + '.', 'dip', from); return say(true, 'Aliança formada.');
     }
-    case 'vassal': if (!accepts(g, kind, from, to)) return say(false, T_.n + ' recusou.'); T_.lord = from; log(g, T_.n + ' aceitou ser vassalo de ' + F.n + '.', 'pol', from); return say(true, 'Vassalo conquistado.');
+    case 'vassal': if (!accepts(g, kind, from, to)) return say(false, T_.n + ' recusou.'); T_.lord = from; log(g, T_.n + ' aceitou ser vassalo ' + deN(F.n) + '.', 'pol', from); return say(true, 'Vassalo conquistado.');
     case 'union': if (!accepts(g, kind, from, to)) return say(false, T_.n + ' recusou.'); provs(g, to).forEach(p => { p.own = from; if (p.ctrl === to) p.ctrl = from; }); g.p.forEach(p => { if (p.a[to]) { p.a[from] = (p.a[from] || 0) + p.a[to]; delete p.a[to]; } }); log(g, F.n + ' uniu-se a ' + T_.n + '!', 'big', from); checkDead(g); return say(true, 'União concluída.');
     case 'sup': T_.flags.rebelS = g.turn + 12; relCh(g, from, to, -14); return say(true, 'Rebeldes financiados.');
-    case 'ultimatum': { const best = g.p.filter(p => p.own === to && g.map.neigh[p.id].some(n => g.p[n].own === from) && p.id !== T_.cap)[0]; if (!best) return say(false, 'Sem fronteira para exigir.'); if (accepts(g, kind, from, to)) { best.own = best.ctrl = from; relCh(g, from, to, -25); F.inf += 3; log(g, T_.n + ' cedeu ' + best.n + ' a ' + F.n + '.', 'pol', from); return say(true, 'Exigência aceita: ' + best.n + '.'); } relCh(g, from, to, -30); return say(false, T_.n + ' rejeitou o ultimato.'); }
-    case 'indep': if (F.lord !== to) return say(false, 'Você não é vassalo dele.'); F.lord = null; log(g, F.n + ' proclamou independência de ' + T_.n + '.', 'pol', from); relCh(g, from, to, -35); return say(true, 'Independência proclamada.');
+    case 'ultimatum': { if (hasD(g, from, to, 'ult')) { F.dp += cost; return say(false, 'Aguarde: um ultimato recente ainda está em vigor.'); } setD(g, from, to, 'ult', 36); const best = g.p.filter(p => p.own === to && g.map.neigh[p.id].some(n => g.p[n].own === from) && p.id !== T_.cap)[0]; if (!best) return say(false, 'Sem fronteira para exigir.'); if (accepts(g, kind, from, to) && R(g) < Math.min(.75, .15 + (pw(g, from) + 1) / (pw(g, to) + 1) / 40)) { best.own = best.ctrl = from; relCh(g, from, to, -25); F.inf += 3; log(g, T_.n + ' cedeu ' + best.n + ' ' + aN(F.n) + '.', 'pol', from); return say(true, 'Exigência aceita: ' + best.n + '.'); } relCh(g, from, to, -30); F.inf += 2; if (!canDeclare(g, to, from) && R(g) < .55 + (T_.per ? T_.per.agg * .3 : 0)) { declareWar(g, to, from, 'ultimato rejeitado'); return say(false, T_.n + ' rejeitou o ultimato e declarou guerra!'); } return say(false, T_.n + ' rejeitou o ultimato.'); }
+    case 'indep': if (F.lord !== to) return say(false, 'Você não é vassalo dele.'); F.lord = null; log(g, F.n + ' proclamou independência ' + deN(T_.n) + '.', 'pol', from); relCh(g, from, to, -35); return say(true, 'Independência proclamada.');
   }
   return { e: 'Ação desconhecida.' };
 }
@@ -509,23 +521,25 @@ function releaseVassal(g, lord, v) { if (g.c[v].lord !== lord) return; g.c[v].lo
 /* aliancas nao sao eternas: com o tempo, relacoes ruins, governos diferentes ou fim da ameaca, os membros saem e o bloco se desfaz */
 /* relacoes esfriam: sem cuidado voltam para perto de zero; rivais esfriam mais */
 /* imperios grandes demais racham: com quase o mundo todo e poucos rivais, guerras civis aparecem */
-function empireTick(g) { if (g.turn % 12) return; const L = g.c.filter(k => k.alive && k.id > 1); if (L.length > 6) return; let own = 0; for (const p of g.p) if (p.own > 1) own++; const lim = L.length <= 3 ? .6 : .45; for (const k of L) { const n = (g.ix[k.id] || { size: 0 }).size; if (n > own * lim && n >= 8 && !wmCount(g, k.id) && R(g) < .025 + (n / own - lim) * .1) { civilWar(g, k); break; } } }
-function relDrift(g) { if (g.turn % 12) return; const L = g.c.filter(k => k.alive && k.id > 1); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i].id, b = L[j].id; if (sameAl(g, a, b) || isVas(g, a, b) || atWar(g, a, b)) continue; let v = g.rel[a][b] * (L.length <= 6 ? .82 : .9); if (L[i].rival === b || L[j].rival === a) v -= L.length <= 6 ? 8 : 4; g.rel[a][b] = g.rel[b][a] = clamp(v, -100, 100); } }
+function empireTick(g) { if (g.turn % 12) return; vasTick(g); decolonize(g); overext(g); consolidate(g, null, false); const L = g.c.filter(k => k.alive && k.id > 1); if (L.length > 6) return; let own = 0; for (const p of g.p) if (p.own > 1) own++; const lim = L.length <= 3 ? .6 : .45; for (const k of L) { const n = (g.ix[k.id] || { size: 0 }).size; if (n > own * lim && n >= 8 && !wmCount(g, k.id) && R(g) < .025 + (n / own - lim) * .1) { civilWar(g, k); break; } } }
+function relDrift(g) { if (g.turn % 12) return; const L = g.c.filter(k => k.alive && k.id > 1); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i].id, b = L[j].id; if (atWar(g, a, b)) continue; if (sameAl(g, a, b) || isVas(g, a, b)) { const v = g.rel[a][b] + ((isVas(g, a, b) ? 60 : 30) - g.rel[a][b]) * .1; g.rel[a][b] = g.rel[b][a] = clamp(Math.round(v), -100, 100); continue; } let v = g.rel[a][b] * (L.length <= 6 ? .82 : .9); if (L[i].rival === b || L[j].rival === a) v -= L.length <= 6 ? 8 : 4; g.rel[a][b] = g.rel[b][a] = clamp(Math.round(v), -100, 100); } for (const key in g.dip) { const d = g.dip[key]; for (const f in d) if (!(d[f] > g.turn)) delete d[f]; if (!Object.keys(d).length) delete g.dip[key]; } }
 function alTick(g) { if (g.turn % 6 || !g.al) return; for (const id of Object.keys(g.al)) { const A = g.al[id]; if (!A) continue; if (A.t0 == null) A.t0 = g.turn - (A.n === 'OTAN' ? 120 : 0); const age = (g.turn - A.t0) / 12;
   const inWar = c => g.wars.some(w => (w.a.includes(c) || w.b.includes(c)) && A.m.some(o => o !== c && (w.a.includes(c) ? w.a : w.b).includes(o)));
+  if (A.coal != null && (!g.c[A.coal] || !g.c[A.coal].alive || g.c[A.coal].inf < 8) && !A.m.some(inWar)) { const l = A.lead != null ? A.lead : A.m[0], m = 'A ' + A.n + ' se desfez: a ameaça passou.'; A.m.forEach(x => { g.c[x].ally = null; }); delete g.al[id]; log(g, m, 'dip', l); tle(g, 'al', m, l, g.c[l] ? g.c[l].cap : -1); continue; }
   /* o bloco inteiro pode acabar */
-  if (age > 12 && !A.m.some(inWar) && R(g) < Math.min(.06, .004 + (age - 12) * .0012)) { const n = A.n, l = A.lead != null ? A.lead : A.m[0]; A.m.forEach(x => { g.c[x].ally = null; }); delete g.al[id]; const m = 'A ' + n + ' foi dissolvida depois de ' + Math.round(age) + ' anos.'; log(g, m, 'dip', l); tle(g, 'al', m, l, g.c[l] ? g.c[l].cap : -1); continue; }
+  if (age > 12 && !A.m.some(inWar) && R(g) < Math.min(.06, .004 + (age - 12) * .0012)) { const n = A.n, l = A.lead != null ? A.lead : A.m[0]; A.m.forEach(x => { g.c[x].ally = null; }); delete g.al[id]; const m = 'A ' + n + ' foi dissolvida depois de ' + Math.round(age) + ' anos.'; log(g, m, 'dip', l); if (A.m.length >= 3 || rankTop(g, l)) tle(g, 'al', m, l, g.c[l] ? g.c[l].cap : -1); continue; }
   for (const c of A.m.slice()) { const k = g.c[c]; if (!k || !k.alive || isH(g, c) || inWar(c)) continue; const oth = A.m.filter(o => o !== c); if (!oth.length) continue;
     const rel = oth.reduce((s, o) => s + (g.rel[c][o] || 0), 0) / oth.length, L = A.lead != null && A.lead !== c ? g.c[A.lead] : null, idf = L && L.ideo !== k.ideo ? 1 : 0;
     const p = .002 + Math.max(0, age - 8) * .00035 + (rel < 25 ? .014 : 0) + (rel < 0 ? .06 : 0) + idf * .006 + (k.leader && k.leader.since > g.turn - 6 && k.leader.since > 0 ? .03 : 0);
-    if (R(g) < Math.min(.25, p)) { k.ally = null; A.m = A.m.filter(x => x !== c); if (A.lead === c) A.lead = A.m[0]; for (const o of A.m) relCh(g, c, o, -8); const why = rel < 0 ? 'após brigas com os aliados' : idf ? 'por divergências com ' + L.n : k.leader && k.leader.since > g.turn - 6 && k.leader.since > 0 ? 'com o novo governo' : 'para seguir sozinho'; const m = k.n + ' deixou ' + (/^(Pacto|Eixo|Conselho|Círculo|Bloco|Tratado|Grupo|Clube|Acordo|Concerto|Núcleo|Arco|Cinturão|Escudo|Front|Fórum)/.test(A.n) ? 'o ' : 'a ') + A.n + ' ' + why + '.'; log(g, m, 'dip', c); tle(g, 'al', m, c, k.cap); } }
+    if (R(g) < Math.min(.25, p)) { k.ally = null; A.m = A.m.filter(x => x !== c); if (A.lead === c) A.lead = A.m[0]; for (const o of A.m) relCh(g, c, o, -8); const why = rel < 0 ? 'após brigas com os aliados' : idf ? 'por divergências com ' + nN(L.n) : k.leader && k.leader.since > g.turn - 6 && k.leader.since > 0 ? 'com o novo governo' : 'para seguir sozinho'; const m = k.n + ' deixou ' + (/^(Pacto|Eixo|Conselho|Círculo|Bloco|Tratado|Grupo|Clube|Acordo|Concerto|Núcleo|Arco|Cinturão|Escudo|Front|Fórum)/.test(A.n) ? 'o ' : 'a ') + A.n + ' ' + why + '.'; log(g, m, 'dip', c); if (A.m.length >= 2 || rankTop(g, c)) tle(g, 'al', m, c, k.cap); } }
 } cleanAl(g); }
 function leaveAlliance(g, c) { const k = g.c[c]; if (k.ally != null) { k.ally = null; cleanAl(g); } }
+function sepW(g, w, c) { const sd = w.a.includes(c) ? 'a' : 'b', mine = sd === 'a' ? w.a : w.b; if (mine[0] === c) return w; const out = mine.filter(x => x === c || g.c[x].lord === c), wp = { id: -1, t: w.t, sc: 0, a: sd === 'a' ? out : w.a.slice(), b: sd === 'b' ? out : w.b.slice() }; w.a = w.a.filter(x => !out.includes(x)); w.b = w.b.filter(x => !out.includes(x)); rebuildW(g); return wp; }
 function playerPeace(g, w, type) {
   const c = g.player, side = w.a.includes(c) ? 'a' : 'b', other = side === 'a' ? w.b : w.a, sc = warScore(g, w) * (side === 'a' ? 1 : -1), ldr = other[0];
-  if (type === 'surrender') { applyPeace(g, w, 'annex', side === 'a' ? 'b' : 'a'); return { ok: true, m: 'Você se rendeu.' }; }
-  const need = { sq: -.15, repar: .12, annex: .28, vassal: .62 }[type], ex = (g.turn - w.t) * .004;
-  if (sc + ex >= need) { applyPeace(g, w, type, side); return { ok: true, m: 'Paz assinada.' }; }
+  if (type === 'surrender') { applyPeace(g, sepW(g, w, c), 'annex', side === 'a' ? 'b' : 'a'); return { ok: true, m: 'Você se rendeu.' }; }
+  const need = { sq: -.15, repar: .12, annex: .28, vassal: .62 }[type], ex = Math.min(.12, (g.turn - w.t) * .004);
+  if (sc + ex >= need) { applyPeace(g, sepW(g, w, c), type, side); return { ok: true, m: 'Paz assinada.' }; }
   return { ok: false, m: g.c[ldr].n + ' rejeitou (pontuação de guerra ' + Math.round(sc * 100) + '%).' };
 }
 
@@ -557,11 +571,11 @@ function aiEcon(g, k, mine) {
   aiInvest(g, k, mine, war); { const tg = Math.max(400, inc.gross * (war ? 4 : 8)); if (k.gold > tg) { const ex = Math.min(.45, (k.gold - tg) / Math.max(1, inc.gross) * .03); k.bRes = Math.min(.75, k.bRes + ex * .6); k.bInv = Math.min(.6, k.bInv + ex * .4); } } { /* AoH2 TOTAL_BUDGET_BASE: gasto total (com exercito) ~90% da renda; o resto vira reserva */ const tgR = Math.max(400, inc.gross * (war ? 4 : 8)), room = Math.max(.1, (k.gold > tgR ? 1 + Math.min(.9, (k.gold - tgR) / Math.max(1, inc.gross) * .06) : .9) - inc.upk / Math.max(1, inc.gross)), tot = k.bRes + k.bInv; if (tot + k.bGoods > room) { const f_ = Math.max(0, room - k.bGoods) / Math.max(.01, tot); k.bRes *= f_; k.bInv *= f_; } }
   if (st.st < .42 && !k.festival && k.gold > 300) festival(g, c);
   for (const p of mine) if (!p.core.includes(c) && !p.as && k.gold > 260 && R(g) < .4) assimilate(g, c, p.id);
-  const hu = I.agg; if (k.tech > 8 && k.ideo === 'tri') setIdeo(g, c, ['mon', 'rep'][ri(g, 0, 1)]);
+  const hu = I.agg; if (k.tech > 8 && k.ideo === 'tri' && !k.fixGov) setIdeo(g, c, ['mon', 'rep'][ri(g, 0, 1)]);
 }
 function aiDiplo(g, k, mine) {
   const c = k.id, I = IDEO[k.ideo], th = threatOf(g, c);
-  let rv = -1, rvv = 1e9; for (const o of g.c) { if (!o.alive || o.id < 2 || o.id === c || !bord(g, c, o.id)) continue; const v = g.rel[c][o.id] - o.inf * .5 + (pw(g, o.id) * .00001); if (v < rvv) { rvv = v; rv = o.id; } } k.rival = rv;
+  let rv = -1, rvv = 1e9; for (const o of g.c) { if (!o.alive || o.id < 2 || o.id === c || friendly(g, c, o.id) || !bord(g, c, o.id)) continue; const v = g.rel[c][o.id] - o.inf * .5 + (pw(g, o.id) * .00001); if (v < rvv) { rvv = v; rv = o.id; } } k.rival = rv;
   if (k.dp >= 2 && R(g) < .55) {
     const others = g.c.filter(o => o.alive && o.id > 1 && o.id !== c && !atWar(g, c, o.id) && bord(g, c, o.id));
     shuffle(g, others);
@@ -571,7 +585,7 @@ function aiDiplo(g, k, mine) {
       if (th.id === o.id && !hasD(g, c, o.id, 'nap') && pw(g, o.id) > pw(g, c) * 1.1 && !k.plan && k.dp >= 4) action(g, 'nap', c, o.id);
       else if (k.dp >= 2 && r > -15 && r < 35 && o.id !== k.rival && (!k.plan || k.plan.t !== o.id) && R(g) < .12 + I.dip * .2) action(g, 'imp', c, o.id);
     }
-    if (th.v > .55 && k.dp >= 6) {
+    if (th.v > .55 && k.dp >= 6 && !noAl(g)) {
       const can = g.c.filter(o => o.alive && o.id > 1 && o.id !== c && o.id !== th.id && !isH(g, o.id) && !atWar(g, c, o.id) && (bord(g, o.id, th.id) || bord(g, c, o.id)) && (k.ally == null || o.ally == null));
       const afin = o => (o.rel === k.rel ? 15 : -10) + (o.ideo === k.ideo ? 15 : IDEO[o.ideo] && IDEO[k.ideo] && (o.ideo === 'dit') === (k.ideo === 'dit') ? 0 : -8); can.sort((a, b) => (g.rel[c][b.id] + afin(b) + (bord(g, b.id, th.id) ? 25 : 0) + pw(g, b.id) * .0001) - (g.rel[c][a.id] + afin(a) + (bord(g, a.id, th.id) ? 25 : 0) + pw(g, a.id) * .0001));
       if (can[0] && !friendly(g, c, can[0].id)) action(g, 'ally', c, can[0].id);
@@ -579,6 +593,7 @@ function aiDiplo(g, k, mine) {
     if (k.lord != null) { const lk = g.c[k.lord]; if ((pw(g, c) > pw(g, k.lord) * .85 || g.rel[c][k.lord] < -30) && k.dp >= 3 && wmCount(g, k.lord) > 0) action(g, 'indep', c, k.lord); }
   }
   for (const w of g.wars.slice()) {
+    if (!g.wars.includes(w) || !w.a.length || !w.b.length) continue;
     if (!(w.a.includes(c) || w.b.includes(c)) || (w.a[0] !== c && w.b[0] !== c)) continue;
     const side = w.a[0] === c ? 'a' : 'b', other = (side === 'a' ? w.b : w.a)[0]; if (isH(g, other)) { aiOfferPlayer(g, w, k, side); continue; } if (!w.a.concat(w.b).some(x => isH(g, x))) continue;
     const raw = warScore(g, w), sc = raw * (side === 'a' ? 1 : -1), age = g.turn - w.t; if (w.ls == null || Math.abs(raw - w.ls) > .03) { w.ls = raw; w.lt = g.turn; } const stall = g.turn - w.lt;
@@ -606,32 +621,38 @@ function aiWarChoice(g, k, mine) {
   if (k.wcT == null) k.wcT = g.turn + ri(g, 0, AOH.checkBase + AOH.checkRand); if (g.turn < k.wcT) return; k.wcT = g.turn + Math.round((AOH.checkBase + ri(g, 0, AOH.checkRand)) * (1 - inq));
   if (wmCount(g, c) > 0 || (k.ww || 0) > .5) return;
   /* AI_DECLARE_WAR_ONLY_IF_GOLD/STABILITY/HAPPINESS_OVER; ouro relativo como WAR_PREPARATION_MIN_BUDGET_RATIO .75 */
-  if (k.gold < Math.max(80, income(g, c).gross * .25) || stats(g, c).st < .55 || k.hap < .38) return;
+  if (k.gold < Math.max(80, income(g, c).gross * .25) || stats(g, c).st < (endT(g) ? .45 : .55) || k.hap < (endT(g) ? .3 : .38)) return;
   if (k.aggP == null) k.aggP = AOH.aggMin + R(g) * AOH.aggRand; if (R(g) > k.aggP + inq) return;
   const sea_ = new Set(); if (R(g) < .3) for (const p of mine) if (p.b.port) for (const i of g.map.sea[p.id]) { const o = g.p[i].own; if (o > 1 && o !== c) sea_.add(o); }
   const cand = g.c.filter(o => o.alive && o.id > 1 && o.id !== c && (bord(g, c, o.id) || sea_.has(o.id)) && !friendly(g, c, o.id) && !hasD(g, c, o.id, 'truce') && !hasD(g, c, o.id, 'nap') && g.rel[c][o.id] <= (isH(g, o.id) ? AOH.maxRelPlayer : AOH.maxRel + 25 * ((k.aggP || .6) - .4) + inq * 60)); if (!cand.length) return;
   const cx = g.map.cx, cy = g.map.cy, dist = o => k.cap >= 0 && o.cap >= 0 ? (cx[k.cap] - cx[o.cap]) ** 2 + (cy[k.cap] - cy[o.cap]) ** 2 : 1e15;
-  const near = cand.sort((a, b) => dist(a) - dist(b)).slice(0, AOH.closest); const rv = cand.find(o => o.id === k.rival); if (rv && !near.includes(rv)) near.push(rv);
-  const val = o => provs(g, o.id).reduce((s, p) => s + p.eco + p.pop * .05, 0), sco = o => Math.log(1 + val(o)) * Math.sqrt(atk() / Math.max(1, def(o.id) * need(o.id))) * (o.id === k.rival ? 1.4 : 1) * (1 + (25 - g.rel[c][o.id]) / 150) * (.75 + R(g) * .5);
+  const near = cand.sort((a, b) => dist(a) - dist(b)).slice(0, AOH.closest); const rv = cand.find(o => o.id === k.rival); if (rv && !near.includes(rv)) near.push(rv); const cx_ = k.ally != null && g.al[k.ally] ? g.al[k.ally].coal : null, cX = cx_ != null ? cand.find(o => o.id === cx_) : null; if (cX && !near.includes(cX)) near.push(cX);
+  const val = o => provs(g, o.id).reduce((s, p) => s + p.eco + p.pop * .05, 0), sco = o => Math.log(1 + val(o)) * Math.sqrt(atk() / Math.max(1, def(o.id) * need(o.id))) * (o.id === k.rival ? 1.4 : 1) * (o.id === cx_ ? 1.6 : 1) * (1 + (25 - g.rel[c][o.id]) / 150) * (.75 + R(g) * .5);
   const ok_ = near.filter(o => ok(o.id)); if (!ok_.length) return; const t = ok_.sort((a, b) => sco(b) - sco(a))[0]; /* vale a pena: riqueza, rival, inimizade e chance de vencer */
   k.plan = { t: t.id, u: g.turn + AOH.prepMin + ri(g, 0, AOH.prepRand), w: t.id === k.rival ? 'rivalidade' : wmCount(g, t.id) ? 'oportunismo' : 'expansão' };
 }
 /* Paz com as regras do AoH2 (gvCapitulation, gvAiWar, gvCeasefire) */
 function capitulate(g, w, winSide) { const wn = winSide === 'a' ? w.a : w.b, ls = winSide === 'a' ? w.b : w.a, W = g.c[wn[0]], L = g.c[ls[0]]; if (!W || !L || !L.alive) { applyPeace(g, w, 'sq', winSide); return; }
-  const mine = provs(g, L.id), keep = mine.length <= 2 ? 0 : Math.ceil(mine.length * AOH.capLeft); let give = mine.length - keep, n = 0; const taken = new Set();
+  const mine = provs(g, L.id), vas = !!g.scn && g.scn.kind !== 'reg' && mine.length >= 8 && W.lord == null && L.lord == null && !isH(g, L.id) && !isH(g, W.id) && pw(g, W.id) > pw(g, L.id) * 2.5 && R(g) < .5;
+  const keep = mine.length <= (lastK(g) ? 6 : 2) ? 0 : Math.ceil(mine.length * (vas ? .8 : capLeft(g))); let give = mine.length - keep, n = 0; const taken = new Set(); if (!lastK(g)) { const occ = mine.filter(p => wn.includes(p.ctrl)).length; give = Math.min(give, Math.max(3, Math.ceil(occ * 1.3)), mine.length >= 20 ? Math.ceil(mine.length * .4) : 1e9); } /* cenarios: cede-se o que foi ocupado (com folga), nao meio pais de uma vez */
   const take = (p, to) => { if (taken.has(p.id)) return; taken.add(p.id); if (p.id === L.cap) L.cap = -1; g.c[to].inf += 1; p.own = to; p.ctrl = to; p.st = clamp(p.st - .22, .05, 1); n++; };
-  for (const p of mine.filter(p => wn.includes(p.ctrl) && p.id !== L.cap)) { if (give <= 0) break; take(p, p.ctrl); give--; }
+  /* so o que esta ligado ao vencedor (por terra ou por porto); ocupacoes soltas do outro lado do mapa voltam */
+  for (const p of contigOcc(g, mine.filter(p => wn.includes(p.ctrl) && p.id !== L.cap), wn)) { if (give <= 0) break; take(p, p.ctrl); give--; }
   while (give > 0) { const nx = mine.filter(p => !taken.has(p.id) && (p.id !== L.cap || keep === 0) && g.map.neigh[p.id].some(i => wn.includes(g.p[i].own))); if (!nx.length) break; for (const p of nx) { if (give <= 0) break; take(p, g.map.neigh[p.id].map(i => g.p[i].own).find(o => wn.includes(o))); give--; } }
-  w.big = 0; applyPeace(g, w, 'sq', winSide); for (const a of w.a) for (const b of w.b) setD(g, a, b, 'truce', AOH.truce); S(W, g).won++; S(L, g).lost++;
-  const m = L.n + ' capitulou para ' + W.n + ' e cedeu ' + n + (n === 1 ? ' província.' : ' províncias.'); log(g, m, 'peace', W.id); tle(g, 'peace', m, W.id, W.cap); rebuildW(g); }
-function aohPeace(g) { for (const w of g.wars.slice()) { if (w.a.concat(w.b).some(c => isH(g, c))) continue; const age = g.turn - w.t, sc = warScore(g, w); let oc = 0;
+  const vv = vas && L.alive && provs(g, L.id).length > 0; if (vv) { L.lord = W.id; L.vasT = g.turn; L.plan = null; }
+  w.big = 0; applyPeace(g, w, 'sq', winSide); for (const a of w.a) for (const b of w.b) setD(g, a, b, 'truce', truceT(g)); S(W, g).won++; S(L, g).lost++; consolidate(g, new Set(w.a.concat(w.b)), true);
+  const m = L.n + ' capitulou para ' + nN(W.n) + (n ? ' e cedeu ' + n + (n === 1 ? ' província' : ' províncias') : '') + (vv && L.lord === W.id ? ', tornando-se vassalo.' : '.'); log(g, m, 'peace', W.id); tle(g, 'peace', m, W.id, W.cap); rebuildW(g); }
+function aohPeace(g) { for (const w of g.wars.slice()) { if (!g.wars.includes(w) || !w.a.length || !w.b.length) continue; if (w.a.concat(w.b).some(c => isH(g, c))) continue; const age = g.turn - w.t, sc = warScore(g, w); let oc = 0;
   for (const p of g.p) if (p.ctrl !== p.own && (w.a.includes(p.ctrl) && w.b.includes(p.own) || w.b.includes(p.ctrl) && w.a.includes(p.own))) oc++;
   if (w.oc !== oc) { w.oc = oc; w.la = g.turn; } if (w.la == null) w.la = w.t; if (w.ls == null || Math.abs(sc - w.ls) > .03) { w.ls = sc; w.lt = g.turn; }
   if (age < 6) continue;
-  if (sc >= AOH.capDef) { capitulate(g, w, 'a'); continue; } if (sc <= AOH.capAgg) { capitulate(g, w, 'b'); continue; }
+  if (sc >= capDef(g, age)) { capitulate(g, w, 'a'); continue; } if (sc <= capAgg(g, age)) { capitulate(g, w, 'b'); continue; }
+  if (endT(g) && Math.abs(sc) > .08 && age > 24) { const side = sc >= 0 ? 'a' : 'b', lo = side === 'a' ? w.b : w.a, wi = side === 'a' ? w.a : w.b; if (Math.max(...lo.map(c => g.c[c].ww || 0)) >= .95 && Math.max(...wi.map(c => g.c[c].ww || 0)) < 1.5 && R(g) < .2) { capitulate(g, w, side); continue; } } /* fim de jogo: o lado exausto pela guerra se rende */
+  if (endT(g) === 2 && age > 36) { const pa = w.a.reduce((s_, c) => s_ + pw(g, c), 0), pb = w.b.reduce((s_, c) => s_ + pw(g, c), 0), small = pa > pb ? w.b[0] : w.a[0]; if (Math.max(pa, pb) > Math.min(pa, pb) * 10 && g.ix[small] && g.ix[small].size <= 3) { capitulate(g, w, pa > pb ? 'a' : 'b'); continue; } } /* ultimo reduto cercado e sem chance: rende-se */
+  if (lastK(g) && Math.abs(sc) > .12 && age > 12) { const side = sc >= 0 ? 'a' : 'b', L = (side === 'a' ? w.b : w.a)[0]; if (g.ix[L] && g.ix[L].size <= 6 && occupiedBy(g, w, side).length) { capitulate(g, w, side); continue; } } /* reino minúsculo perdendo: rende-se de vez */
   const losers = sc >= 0 ? w.b : w.a, wwL = Math.max(...losers.map(c => g.c[c].ww || 0)); /* o perdedor cansado oferece o que esta ocupado */
-  if (Math.abs(sc) > .3 && wwL > .4 && R(g) < .1) { const side = sc >= 0 ? 'a' : 'b', occ = occupiedBy(g, w, side); if (occ.length) { applyTreaty(g, w, side, occ.map(p => p.id)); for (const a of w.a) for (const b of w.b) setD(g, a, b, 'truce', AOH.truce); continue; } }
-  if ((g.turn - w.la > AOH.sqNoAttack && g.turn - w.lt > AOH.sqNoOneAttacked) || g.turn - w.lt > AOH.sqNoProgress || age > AOH.sqTooLong) { applyPeace(g, w, 'sq', 'a'); for (const a of w.a) for (const b of w.b) setD(g, a, b, 'truce', AOH.truce); } } }
+  if (Math.abs(sc) > .3 && wwL > .4 && R(g) < .1) { const side = sc >= 0 ? 'a' : 'b', occ = contigOcc(g, occupiedBy(g, w, side), side === 'a' ? w.a : w.b), lim = lastK(g) ? 1e9 : Math.max(3, Math.ceil(provs(g, (side === 'a' ? w.b : w.a)[0]).length * .25)); if (occ.length) { applyTreaty(g, w, side, occ.slice(0, lim).map(p => p.id)); /* nos cenarios um tratado leva no maximo 1/4 do perdedor */ for (const a of w.a) for (const b of w.b) setD(g, a, b, 'truce', truceT(g)); continue; } }
+  const eK = endT(g) === 2 ? 2.5 : endT(g) ? 1.6 : 1; if ((g.turn - w.la > AOH.sqNoAttack * eK && g.turn - w.lt > AOH.sqNoOneAttacked * eK) || g.turn - w.lt > AOH.sqNoProgress * eK || age > AOH.sqTooLong * eK) frontPeace(g, w); } }
 const topMemo = new WeakMap(); function topSet(g) { const c0 = topMemo.get(g); if (c0 && c0.t === g.turn) return c0.s; const s = new Set(rank(g).slice(0, 5).map(x => x.id)); topMemo.set(g, { t: g.turn, s }); return s; }
 const allySt = (g, c) => { const k = g.c[c]; let s = 0; for (const o of g.c) if (o.alive && o.id !== c && o.id > 1 && (friendly(g, c, o.id) || hasD(g, c, o.id, 'dp'))) s += pw(g, o.id) * .55; return s; };
 function aiColonize(g, k, mine) { if (R(g) > .08) return; const cc = colCost(g, k.id); if (k.gold < cc + 40) return; if (g.opt.noCol) return; const fr = new Set(); mine.forEach(p => { g.map.neigh[p.id].forEach(n => { if (g.p[n].own === NEU) fr.add(n); }); if (g.map.coast[p.id]) g.map.sea[p.id].forEach(n => { if (g.p[n].own === NEU) fr.add(n); }); }); const A = expedition(g, k.id) * techM(g, k.id), l = [...fr].map(i => [i, natives(g, i)]).filter(([, n]) => A > n * (1.35 + (1 - k.per.agg) * .5)).sort((a, b) => (g.p[b[0]].pop + g.p[b[0]].eco * 3) / (1 + b[1]) - (g.p[a[0]].pop + g.p[a[0]].eco * 3) / (1 + a[1])); if (l.length) colonize(g, k.id, l[0][0]); }
@@ -701,11 +722,12 @@ function resolveMoves(g) {
   for (const p of g.p) { for (const s in p.a) if (!(p.a[s] >= 1)) delete p.a[s]; }
 }
 function battle(g, p) {
-  let loops = 0;
+  let loops = 0, rec = null;
   for (; ;) {
     const sides = Object.keys(p.a).map(Number).filter(s => p.a[s] >= 1); let pair = null, bv = 0;
     for (let i = 0; i < sides.length; i++) for (let j = i + 1; j < sides.length; j++) if (atWar(g, sides[i], sides[j])) { const v = p.a[sides[i]] + p.a[sides[j]]; if (v > bv) { bv = v; pair = [sides[i], sides[j]]; } }
     if (!pair || loops++ > 6) break;
+    if (!rec && (isH(g, pair[0]) || isH(g, pair[1]))) rec = { p: p.id, s: Object.assign({}, p.a), c0: p.ctrl };
     let [a, b] = pair; if (b === p.ctrl || friendly(g, b, p.ctrl) && !friendly(g, a, p.ctrl)) { const x = a; a = b; b = x; }
     // a defende se controla
     const defA = (a === p.ctrl || friendly(g, a, p.ctrl)) ? defM(g, p, a) : 1, defB = (b === p.ctrl) ? defM(g, p, b) : 1;
@@ -713,11 +735,12 @@ function battle(g, p) {
     const la = Math.min(p.a[a], pb * .34 / Math.max(.5, techM(g, a) * .9)), lb = Math.min(p.a[b], pa * .34 / Math.max(.5, techM(g, b) * .9));
     p.a[a] -= la; p.a[b] -= lb; p.pop = Math.max(200, p.pop - (la + lb) * .02); p.eco = Math.max(100, p.eco * .994);
     const w = g.wars.find(w => (w.a.includes(a) && w.b.includes(b)) || (w.b.includes(a) && w.a.includes(b)));
-    if (w) { const sA = w.a.includes(a); w.sc += (sA ? 1 : -1) * (lb - la) * .35; w.casu = (w.casu || 0) + la + lb; }
+    if (w) { const sA = w.a.includes(a); w.sc = (+w.sc || 0) + (sA ? 1 : -1) * (lb - la) * .35; w.casu = (w.casu || 0) + la + lb; }
     if (p.a[a] < p.a[b] * .1 || p.a[a] < 1) { retreat(g, p, a); }
     else if (p.a[b] < p.a[a] * .1 || p.a[b] < 1) { retreat(g, p, b); }
   }
   occupy(g, p);
+  if (rec && g.rep) { rec.e = Object.assign({}, p.a); rec.c1 = p.ctrl; const j = g.rep.findIndex(r => r.p === p.id); if (j >= 0) g.rep[j] = rec; else g.rep.push(rec); }
 }
 function retreat(g, p, c) { const n = p.a[c]; delete p.a[c]; if (!(n >= 1) || c === REB) return; const t = g.map.neigh[p.id].map(i => g.p[i]).filter(q => q.ctrl === c); if (t.length) t[0].a[c] = (t[0].a[c] || 0) + Math.floor(n * .7); }
 function occupy(g, p) {
@@ -725,7 +748,7 @@ function occupy(g, p) {
   const friendlyToCtrl = pres.some(s => s === p.ctrl || friendly(g, s, p.ctrl)); if (friendlyToCtrl && p.ctrl === p.own) return;
   if (p.ctrl !== p.own) { const lib = pres.filter(s => s === p.own || friendly(g, s, p.own)); if (lib.length && !pres.some(s => s === p.ctrl)) { p.ctrl = p.own; p.st = clamp(p.st - .03, 0, 1); return; } }
   const occ = pres.filter(s => atWar(g, s, p.ctrl) && !friendly(g, s, p.ctrl)).sort((a, b) => p.a[b] - p.a[a]);
-  if (occ.length && !pres.some(s => s === p.ctrl)) { const prev = p.ctrl; p.ctrl = occ[0]; p.st = clamp(p.st - .12, 0, 1); if (p.q) p.q = null; if (p.id === g.c[p.own].cap && p.own > 1) { log(g, g.c[occ[0]].n + ' ocupou a capital de ' + g.c[p.own].n + '!', 'war', occ[0]); provs(g, p.own).forEach(q => q.st = clamp(q.st - .05, 0, 1)); } if (occ[0] === REB && prev !== REB) log(g, 'Rebeldes tomaram ' + p.n + ' (' + g.c[p.own].n + ').', 'rev', p.own); }
+  if (occ.length && !pres.some(s => s === p.ctrl)) { const prev = p.ctrl; p.ctrl = (p.own < 2 || atWar(g, occ[0], p.own)) ? occ[0] : p.own; if (p.ctrl === p.own) return; if (g.rep && (isH(g, prev) || isH(g, occ[0])) && !g.rep.some(r => r.p === p.id)) g.rep.push({ p: p.id, s: {}, e: Object.assign({}, p.a), c0: prev, c1: occ[0] }); p.st = clamp(p.st - .12, 0, 1); if (p.q) p.q = null; if (p.id === g.c[p.own].cap && p.own > 1) { log(g, g.c[occ[0]].n + ' ocupou a capital ' + deN(g.c[p.own].n) + '!', 'war', occ[0]); provs(g, p.own).forEach(q => q.st = clamp(q.st - .05, 0, 1)); } if (occ[0] === REB && prev !== REB) log(g, 'Rebeldes tomaram ' + p.n + ' (' + g.c[p.own].n + ').', 'rev', p.own); }
 }
 function nextEcon(g) {
   for (const k of g.c) {
@@ -734,20 +757,20 @@ function nextEcon(g) {
     const res = inc.gross * k.bRes, invB = inc.gross * k.bInv, goods = inc.gross * k.bGoods; k.gold -= res + invB + goods;
     const m = provs(g, c); const libs = m.filter(p => p.b.lib).length;
     k.resP += res * .85 * techFr(g, k) * IDEO[k.ideo].res * (1 + .06 * k.sk.res) * 0.26 * (g.resMul || 1) * lawRes(k) * (1 + libs * .05 + m.reduce((s, p) => s + lv(p, 'edu'), 0) * .012) * wonderB(k, 'res') * (k.gold_age > 0 ? 1.2 : 1);
-    if ((g.scn && g.tf0 != null && k.tech >= g.tf0 + techA(year(g)) - g.ta0 + 2) || (!g.scn && k.tech >= 64)) k.resP = Math.min(k.resP, techCost(k.tech) * .95); while (k.resP >= techCost(k.tech)) { k.resP -= techCost(k.tech); k.tech++; k.skP++; const nb = ageName(k); if (AGES.some(a => a[0] === k.tech)) log(g, k.n + ' entrou na ' + nb + '.', 'tech', c); }
+    if ((g.scn && g.tf0 != null && k.tech >= g.tf0 + techA(year(g)) - g.ta0 + 2) || (!g.scn && k.tech >= 64)) k.resP = Math.min(k.resP, techCost(k.tech) * .95); while (k.resP >= techCost(k.tech)) { k.resP -= techCost(k.tech); k.tech++; k.skP++; const nb = ageName(k, g); if (k.ageN !== nb) { if (k.ageN) log(g, k.n + ' entrou na ' + nb + '.', 'tech', c); k.ageN = nb; } }
     if (m.length && invB > 0) { const ec = invB * .07 * eraF(g) / m.length; m.forEach(p => { p.eco += ec * (1 + p.dev * .4) * clamp(1.6 - p.eco / Math.max(1, p.pop) / Math.max(1e-6, g._wpc || 1) * .3, .2, 1.6); dvAdd(p, invB * .000004 / m.length); }); }
     k.hap = clamp(.5 + k.bGoods * 1.3 - k.tax * .5 + (k.festival > 0 ? .1 : 0) - wmCount(g, c) * .05 - (k.ww || 0) * .25 - (k.gold < 0 ? .15 : 0) + lawHap(k) - (k.pov || 0) * .15, 0, 1);
     if (k.festival > 0) k.festival--; if (k.gold_age > 0) k.gold_age--;
     k.dp = clamp(k.dp + 1.2 + k.sk.adm * .15 + IDEO[k.ideo].dip * .5, 0, 40); k.mpMax = 6 + Math.floor(m.length / 3) + k.sk.mil; if (!isH(g, c) && wmCount(g, c) > 0) k.mpMax = Math.round(k.mpMax * 1.6 + 4); k.mp = k.mpMax;
-    k.infl = clamp(k.infl + (k.gold > Math.max(1000, inc.gross * 12) ? .002 : -.0015), 0, .5); k.inf = Math.max(0, k.inf - .18);
+    k.infl = clamp(k.infl + (k.gold > Math.max(1000, inc.gross * 12) ? .002 : -.0015), 0, .5); k.inf = Math.max(0, k.inf - Math.max(.1, k.inf * .008));
     if (k.gold < -200) { const ar = g.p.filter(p => p.a[c] > 0); ar.forEach(p => p.a[c] = Math.floor(p.a[c] * .92)); if (isH(g, c)) log(g, 'Tesouro negativo: soldados desertam!', 'bad', c); k.gold = Math.max(k.gold, -1500); }
     if (R(g) < .004 && k.gold_age <= 0) { k.gold_age = 18; log(g, k.n + ' vive uma Era de Ouro!', 'big', c); }
-    if (R(g) < .012) { const old = k.leader.n; if (!k.leader.img && !k.leader.ini) { k.leader.n = pick(g, NAMES); k.leader.atk = (R(g) - .4) * .12; k.leader.eco = (R(g) - .4) * .12; log(g, k.leader.n + ' sucedeu ' + old + ' em ' + k.n + '.', 'pol', c); } }
+    if (R(g) < .012) { const old = k.leader.n; if (!k.leader.img && !k.leader.ini) { k.leader.n = pick(g, NAMES); k.leader.atk = (R(g) - .4) * .12; k.leader.eco = (R(g) - .4) * .12; log(g, k.leader.n + ' sucedeu ' + old + ' ' + emN(k.n) + '.', 'pol', c); } }
   }
   for (const k of g.c) if (k.alive && k.id > 1 && k.tech > 1) { }
   for (const k of g.c) { if (!k.alive || k.id < 2) continue; let best = 0; for (const o of g.c) if (o.alive && o.id > 1 && o.tech > best && bord(g, k.id, o.id)) best = o.tech; if (best > k.tech + 2) k.resP += techCost(k.tech) * .008 * (g.resMul || 1) * Math.min(1, techFr(g, k)); }
 }
-const ECO_R = [[1500, .0025], [1750, .0015], [1850, .004], [1914, .008], [1950, .009], [1973, .022], [2008, .014], [2050, .022], [2150, .012], [2300, .005], [2600, .002], [3000, .0008], [1e9, .0003]], POP_R = [[1700, .002], [1800, .004], [1900, .006], [1950, .011], [1970, .02], [2000, .018], [2030, .008], [2060, .005], [2100, .0025], [1e9, .0006]];
+const ECO_R = [[1500, .0025], [1750, .0015], [1850, .004], [1914, .008], [1950, .009], [1973, .022], [2008, .014], [2050, .022], [2150, .012], [2300, .005], [2600, .002], [3000, .0008], [1e9, .0003]], POP_R = [[1000, .0004], [1500, .0008], [1700, .0015], [1800, .004], [1900, .006], [1950, .011], [1970, .02], [2000, .018], [2030, .008], [2060, .005], [2100, .0025], [1e9, .0006]];
 const rateAt = (T, y) => { for (const [a, v] of T) if (y < a) return v; return T[T.length - 1][1]; }, eraF = g => clamp(rateAt(ECO_R, year(g)) / .011, .08, 1.3);
 const POP_W = [[117, .25], [1000, .3], [1500, .45], [1700, .6], [1805, 1], [1900, 1.6], [1914, 1.8], [1939, 2.3], [1962, 3.1], [1990, 5.3], [2026, 8.2]];
 function popAtY(y) { if (y <= POP_W[0][0]) return POP_W[0][1]; for (let i = 1; i < POP_W.length; i++) if (y <= POP_W[i][0]) { const [a, x] = POP_W[i - 1], [b, z] = POP_W[i]; return x + (z - x) * (y - a) / (b - a); } return 8.2; }
@@ -762,11 +785,12 @@ const devCap = (p, k) => clamp(.18 + (k ? k.tech : 1) * .0145 + (p.dvB || 0), .1
 function provTick(g) {
   const m = g.map, yy_ = year(g), er_ = rateAt(ECO_R, yy_); if (!g._wpc || g.turn % 12 === 0) { let e = 0, q = 0; for (const p of g.p) if (p.own > 1) { e += p.eco; q += p.pop; } g._wpc = e / Math.max(1, q); if (!g._wpc0) g._wpc0 = g._wpc; }
   for (const p of g.p) {
-    if (p.own <= NEU) { if (p.own === NEU) { if (!p.pn0) p.pn0 = p.pop; if (p.pop < p.pn0 * 2.5) p.pop *= 1.0002; } continue; }
+    if (p.own <= NEU) { if (p.own === NEU) { if (!p.pn0) p.pn0 = p.pop; if (p.pop < p.pn0 * 2.5) p.pop *= 1 + (g.scn ? rateAt(POP_R, yy_) / 12 : .0002); } continue; }
     const k = g.c[p.own], I = IDEO[k.ideo];
+    if (p.ctrl > 1 && p.ctrl !== p.own && !atWar(g, p.ctrl, p.own)) p.ctrl = p.own;
     const occ = p.ctrl !== p.own, core = p.core.includes(p.own), rlg = p.rel === k.rel;
     const nonLock = occ ? -.04 : 0;
-    const tgt = clamp(.42 + k.hap * .32 + (core ? .12 : -.2) + (rlg ? .06 : -.05) + I.st - Math.min(.18, Math.max(0, g.ix[p.own].size - 35) * .002) + (k.sk.adm * .012) + lv(p, 'seg') * .018 + lawSt(k) + (p.id === k.cap ? .1 : 0) + wonderB(k, 'st') - 1 + (k.lord != null ? -.04 : 0) + (k.flags.rebelS > g.turn ? -.14 : 0), .05, 1);
+    const tgt = clamp(.42 + k.hap * .32 + (core ? .12 : -.2) + (rlg ? .06 : -.05) + I.st - Math.min(.18, Math.max(0, g.ix[p.own].size - 35) * .002) + (k.sk.adm * .012) + lv(p, 'seg') * .018 + lawSt(k) + (p.id === k.cap ? .1 : 0) + wonderB(k, 'st') - 1 + (k.lord != null ? -.04 : 0) + (k.flags.rebelS > g.turn ? -.14 : 0) - stPen(g, p, k, yy_), .05, 1);
     p.st += (tgt - p.st) * .08 + nonLock * .3; p.st = clamp(p.st, 0, 1);
     if (!p.p0) p.p0 = p.pop; const pr_ = g.scn ? popRate(yy_, p.dev) / 12 * clamp((pfMax(g) - (p.pf || 1)) / Math.max(.1, pfMax(g) - 1) * 1.5, 0, 1) : 0, popT = p.p0 * (g.scn ? (p.pf = (p.pf || 1) * (1 + pr_)) : 1.45 - .45 * Math.exp(-g.turn / 1440)) * (1 + lv(p, 'mor') * .1 + (p.fc || 0) * .1 + (p.b.farm ? .08 : 0) + lv(p, 'sau') * .02) * (occ ? .8 : 1) * (k.hap > .45 ? 1 : .92) * lawPop(k);
     if (!p.pc0) p.pc0 = p.eco / Math.max(1, p.pop); const pb_ = p.pop; p.pop += (popT - p.pop) * (p.pop < popT ? .006 : .002); if (pr_ > 0 && !occ && p.pop < popT * 1.03) p.pop *= 1 + pr_; if (g.scn && p.pop > p.p0 * pfMax(g) * 2) p.pop = p.p0 * pfMax(g) * 2; if (pb_ > 0) { const rt_ = p.pop / pb_, ph = p.ph || pb_; /* recuperar a populacao perdida devolve a economia; so o crescimento acima do pico e limitado */ p.eco *= rt_ > 1 ? (pb_ < ph ? Math.min(rt_, ph / pb_) * (p.pop > ph ? Math.min(p.pop / ph, 1 + Math.max(pr_, 0)) : 1) : Math.min(rt_, 1 + Math.max(pr_, 0))) : rt_; p.ph = Math.max(ph * .9998, p.pop); }
@@ -780,7 +804,7 @@ function provTick(g) {
     if (p.st < .22 && p.ctrl === p.own && !p.rev && R(g) < (.018 + (.22 - p.st) * .2) * g.opt.rev) { p.rev = 24; const n = Math.round(p.pop * .025) + 120; p.a[REB] = (p.a[REB] || 0) + n; p.rf = p.rf || rebFaction(g, p); if (isH(g, p.own)) log(g, 'Revolta em ' + p.n + '!', 'rev', p.own); }
     if (p.rev > 0) p.rev--;
     if (p.ctrl === REB && (p.a[REB] || 0) < 2) { p.ctrl = p.own; }
-    if (p.ctrl === REB && p.id !== k.cap && g.turn % 6 === 0 && R(g) < .08 * g.opt.rev) splinter(g, p);
+    if (p.ctrl === REB) p.rbT = (p.rbT || 0) + 1; else if (p.rbT) delete p.rbT; if (p.ctrl === REB && p.id !== k.cap && g.turn % 6 === 0 && R(g) < (p.rbT >= 12 ? .2 : .08) * g.opt.rev) splinter(g, p);
     if (p.a[REB] && R(g) < .1) p.a[REB] = Math.floor(p.a[REB] * .9);
     if (p.a[p.own] && p.ctrl !== p.own) { }
     for (const s in p.a) { const c = +s; if (c === REB || !(p.a[c] >= 1) || p.ctrl === c || friendly(g, c, p.ctrl)) continue; const supp = (p.b.sup && p.own === c) ? .4 : 1; p.a[c] *= 1 - .012 * supp; }
@@ -845,12 +869,14 @@ const GEV = [
   { t: 'Inverno rigoroso', w: .2, f: g => { g.p.forEach(p => { if (p.t === 'tun' || p.t === 'mou') { p.pop *= .96; for (const s in p.a) p.a[s] *= .85; } }); return 'Um inverno terrível castigou o norte e as montanhas.'; } },
   { t: 'Boom comercial', w: .15, f: g => { g.p.forEach(p => { if (p.b.port) p.eco *= 1.08; }); return 'As rotas marítimas vivem um boom.'; } },
   { t: 'Cruzada', w: .1, f: g => { const rs = g.c.filter(k => k.alive && k.id > 1 && k.ideo === 'teo' && k.lord == null); if (rs.length < 1) return; const a = pick(g, rs), cand = nbC(g, a.id).filter(o => o.rel !== a.rel && !atWar(g, a.id, o.id) && !canDeclare(g, a.id, o.id) && !isH(g, o.id)); if (!cand.length) return; declareWar(g, a.id, pick(g, cand).id, 'cruzada'); return a.n + ' convocou uma cruzada!'; } },
-  { t: 'Coalizão', w: .12, f: g => { const v = g.c.filter(k => k.alive && k.id > 1).sort((a, b) => b.inf - a.inf)[0]; if (!v || v.inf < 22) return; let n = 0; for (const o of nbC(g, v.id)) { relCh(g, o.id, v.id, -35); n++; } return n ? 'Reinos se indignam com ' + v.n + ' e pregam uma coalizão.' : null; } }
+  { t: 'Coalizão', w: .12, f: g => { const v = g.c.filter(k => k.alive && k.id > 1).sort((a, b) => b.inf - a.inf)[0]; if (!v || v.inf < 22) return; let n = 0; for (const o of nbC(g, v.id)) { relCh(g, o.id, v.id, -35); n++; } return n ? 'Reinos se indignam com ' + nN(v.n) + ' e pregam uma coalizão.' : null; } }
 ];
+const EVY = { apagao: [1890, 1e9], estadio: [1930, 1e9], imob: [1800, 1e9], investor: [1820, 1e9], cartola: [2005, 1e9], invencao: [1450, 1e9] }, EVC = new Set(['cartola', 'banana', 'bonga']);
+function evOk(g, e) { if (EVC.has(e.id) && g.scn && g.scn.kind !== 'bongas') return false; const r = EVY[e.id]; if (r) { const y = year(g); if (y < r[0] || y > r[1]) return false; } return true; }
 function runEvents(g) {
   for (const k of g.c) {
     if (!k.alive || k.id < 2 || R(g) > (isH(g, k.id) ? .05 : .035) * g.opt.ev) continue;
-    const pool = EV.filter(e => !e.w || e.w(g, k)); if (!pool.length) continue; const e = pick(g, pool), id = EV.indexOf(e);
+    const pool = EV.filter(e => evOk(g, e) && (!e.w || e.w(g, k))); if (!pool.length) continue; const e = pick(g, pool), id = EV.indexOf(e);
     if (isH(g, k.id)) { g.inbox.push({ to: k.id, k: 'ev', ev: id, title: e.t, text: e.x, ch: e.ch.map(c => c.t) }); }
     else { let best = e.ch[0], v = -1e9; for (const c of e.ch) { const s = c.ai + R(g) * 1.5 + (c.t.includes('-') && k.gold < 200 ? -2 : 0); if (s > v) { v = s; best = c; } } best.f(g, k); }
   }
@@ -866,17 +892,18 @@ function councilTick(g) {
 function checkOver(g) { /* mundo sem fim: nao ha vitoria nem data final */ const live = g.humans.filter(h => g.c[h].alive); if (live.length !== g.humans.length) { g.humans.filter(h => !g.c[h].alive).forEach(h => log(g, g.c[h].n + ' caiu. O mundo segue sem ela.', 'big', h)); g.humans = live; if (!live.includes(g.player)) g.player = live.length ? live[0] : -1; } }
 function score(g, c) { const r = scoreAll(g).get(c); return r ? r.t : 0; }
 /* ranking guardado por mes: era recalculado dezenas de vezes por turno */
-function rank(g) { if (g._rk && g._rkT === g.turn && g._rkN === g.c.length) return g._rk.slice(); const r = g.c.filter(k => k.alive && k.id > 1).map(k => ({ id: k.id, score: score(g, k.id) })).sort((a, b) => b.score - a.score); g._rk = r; g._rkT = g.turn; g._rkN = g.c.length; return r.slice(); }
+function rank(g) { const al = g.c.filter(k => k.alive && k.id > 1); if (g._rk && g._rkT === g.turn && g._rkN === g.c.length && g._rk.length === al.length) return g._rk.slice(); const r = al.map(k => ({ id: k.id, score: score(g, k.id) })).sort((a, b) => b.score - a.score); g._rk = r; g._rkT = g.turn; g._rkN = g.c.length; return r.slice(); }
 
 function endTurn(g) {
-  if (g.over && !g.cont) return;
+  if (g.over && !g.cont) return; setCID(g); scoreMemo.delete(g); topMemo.delete(g); ecoMemo.delete(g); g._rk = null;
+  g.rep = [];
   const before = g.p.map(p => p.own);
   const ais = shuffle(g, g.c.filter(k => k.alive && k.id > 1 && !isH(g, k.id)));
   { const pa = preAI.get(g); if (pa && pa.done) { preAI.delete(g); buildCache(g); } else { preAI.delete(g); buildCache(g); for (const k of ais) aiTurn(g, k); } }
   rebelsAI(g);
   resolveMoves(g); fixCaps(g); checkDead(g); buildCache(g);
   nextEcon(g); provTick(g); dzTick(g); checkDead(g); fixCaps(g);
-  runEvents(g); councilTick(g); upheaval(g); g._c = null; sysTick(g); govTick(g); catTick(g); nukeTick(g); treatyTick(g); rareTick(g); cupTick(g); olyTick(g); alTick(g); relDrift(g); empireTick(g); worldSample(g);
+  runEvents(g); councilTick(g); upheaval(g); g._c = null; sysTick(g); govTick(g); catTick(g); nukeTick(g); treatyTick(g); rareTick(g); cupTick(g); olyTick(g); alTick(g); coalTick(g); relDrift(g); empireTick(g); worldSample(g);
   g.turn++;
   for (const k in g.dip) { const d = g.dip[k]; if (d.nap && d.nap <= g.turn) delete d.nap; }
   for (const k of g.c) { if (!k.alive || k.id < 2) continue; if (g.turn % 3 === 0) { const s = stats(g, k.id); k.h.push([g.turn, Math.round(s.pop), Math.round(s.eco), Math.round(s.army), s.n, Math.round(k.gold), k.tech, score(g, k.id)]); if (k.h.length > 300) k.h = k.h.filter((_, i) => i % 2 === 0 || i > 200); } }
@@ -945,23 +972,23 @@ function addCiv0(g, n, tech, extra) {
 function grabNear(g, p, k, old, max) { const seen = new Set([p.id]), q = [p.id]; let n = 1; while (q.length && n < max) { const x = q.shift(); for (const b of g.map.neigh[x]) { const o = g.p[b]; if (seen.has(b) || o.own !== old || o.id === g.c[old].cap) continue; seen.add(b); if (o.st < .55 || R(g) < .25) { o.own = o.ctrl = k.id; o.core = o.core.concat([k.id]); o.a[k.id] = Math.round(o.pop * .02); n++; q.push(b); if (n >= max) break; } } } return n; }
 function findHist(g, p) { if (!g.opt.hist) return null; const m = g.map, seen = new Set([p.id]); let fr = [p.id]; for (let d = 0; d < 4; d++) { const c = []; fr.forEach(i => (m.histAt[i] || []).forEach(h => { if (!g.histUsed[h]) c.push(h); })); if (c.length) return pick(g, c); const nx = []; fr.forEach(i => m.neigh[i].forEach(n => { if (!seen.has(n)) { seen.add(n); nx.push(n); } })); fr = nx; } return null; }
 function birth(g, p, k, old, msg) { p.own = p.ctrl = k.id; p.core = p.core.concat([k.id]); p.st = .6; delete p.a[REB]; p.a[k.id] = Math.max(300, Math.round(p.pop * .05)); k.cap = p.id; g.p.forEach(q => { if (q.a[REB] && q.own === k.id) delete q.a[REB]; }); log(g, msg, 'rev', k.id); }
-function revive(g, id, p) { g.c[id].relNew = 1; const k = g.c[id], old = p.own, tech = g.c[old].tech; k.alive = true; k.gold = 320; k.tech = Math.max(k.tech, tech - 2); k.lord = null; k.ally = null; k.dead = null; k.back = (k.back || 0) + 1; birth(g, p, k, old, k.n + ' ressurgiu das cinzas, libertando ' + p.n + '!'); tle(g, 'back', k.n + ' voltou a existir em ' + p.n + '.', id, p.id); let n = 1; for (const q of provs(g, old)) { if (n >= 10) break; if (q.core.includes(id) && q.id !== g.c[old].cap) { q.own = q.ctrl = id; q.a[id] = Math.round(q.pop * .03); n++; } } if (old > 1) declareWarSafe(g, id, old, 'guerra de restauração'); }
+function revive(g, id, p) { g.c[id].relNew = 1; const k = g.c[id], old = p.own, tech = g.c[old].tech; k.alive = true; k.gold = 320; k.loan = 0; k.plan = null; k.ww = 0; k.warT = 0; k.tech = Math.max(k.tech, tech - 2); k.lord = null; k.ally = null; k.dead = null; k.back = (k.back || 0) + 1; birth(g, p, k, old, k.n + ' ressurgiu das cinzas, libertando ' + p.n + '!'); tle(g, 'back', k.n + ' voltou a existir em ' + p.n + '.', id, p.id); let n = 1; for (const q of provs(g, old)) { if (n >= 10) break; if (q.core.includes(id) && q.id !== g.c[old].cap) { q.own = q.ctrl = id; q.a[id] = Math.round(q.pop * .03); n++; } } if (old > 1) declareWarSafe(g, id, old, 'guerra de restauração'); }
 function splinter(g, p) {
-  const old = p.own, O = g.c[old]; if (old < 2 || !canBirth(g)) return; const dead = p.core.filter(c => c > 1 && c !== old && !g.c[c].alive);
+  const old = p.own, O = g.c[old]; if (old < 2 || !canBirth(g, O)) return; const dead = p.core.filter(c => c > 1 && c !== old && !g.c[c].alive);
   if (dead.length && g.opt.hist !== null && R(g) < .75) return revive(g, pick(g, dead), p);
   if (g.c.length >= g.maxC) return; /* tabela cheia: so nacoes extintas podem voltar */
   const h = findHist(g, p); let name = null;
   if (h != null) { g.histUsed[h] = 1; name = g.map.hist[h][0]; }
   else name = placeName(g, p);
-  const k = addCiv(g, name, O.tech, { ideo: pick(g, ['rep', 'rep', 'com', 'tri', 'mon']) }); if (p.rf) { k.col = p.rf.col; k.bands = [p.rf.col, [245, 243, 235], p.rf.col]; } g.p.forEach(q => { if (q.rf && p.rf && q.rf.n === p.rf.n) q.rf = null; }); birth(g, p, k, old, 'Rebeldes fundaram ' + k.n + ', separando-se de ' + O.n + '!'); tle(g, 'indep', k.n + ' declarou independência de ' + O.n + '.', k.id, p.id); grabNear(g, p, k, old, 2 + ri(g, 0, 3)); if (old > 1) declareWarSafe(g, k.id, old, 'guerra de independência');
+  const k = addCiv(g, name, O.tech, { ideo: pick(g, ['rep', 'rep', 'com', 'tri', 'mon']) }); if (p.rf) { k.col = p.rf.col; k.bands = [p.rf.col, [245, 243, 235], p.rf.col]; } g.p.forEach(q => { if (q.rf && p.rf && q.rf.n === p.rf.n) q.rf = null; }); birth(g, p, k, old, 'Rebeldes fundaram ' + k.n + ', separando-se ' + deN(O.n) + '!'); tle(g, 'indep', k.n + ' declarou independência ' + deN(O.n) + '.', k.id, p.id); grabNear(g, p, k, old, 2 + ri(g, 0, 3)); if (old > 1) declareWarSafe(g, k.id, old, 'guerra de independência');
 }
-function declareWarSafe(g, a, b, why) { if (a === b || !g.c[a].alive || !g.c[b].alive || warOf(g, a, b)) return; g.wars.push({ id: g.wN++, a: [a], b: [b], t: g.turn, why, s: 0 }); rebuildW(g); }
+function declareWarSafe(g, a, b, why) { if (a === b || !g.c[a].alive || !g.c[b].alive || warOf(g, a, b)) return; g.wars.push({ id: g.wN++, a: [a], b: [b], t: g.turn, sc: 0, why }); rebuildW(g); }
 function civilWar(g, k) {
-  const mine = provs(g, k.id).filter(p => p.id !== k.cap && p.ctrl === k.id); if (mine.length < 5 || g.c.length >= g.maxC || !canBirth(g)) return; const p = pick(g, mine), n = Math.ceil(mine.length * (.25 + R(g) * .25));
+  const mine = provs(g, k.id).filter(p => p.id !== k.cap && p.ctrl === k.id); if (mine.length < 5 || g.c.length >= g.maxC || !canBirth(g, k)) return; const p = pick(g, mine), n = Math.ceil(mine.length * (.25 + R(g) * .25));
   const h = findHist(g, p); if (h != null) g.histUsed[h] = 1; const name = h != null ? g.map.hist[h][0] : placeName(g, p);
-  const c = addCiv(g, name, k.tech, { ideo: pick(g, ['rep', 'com', 'fas', 'teo']) }); birth(g, p, c, k.id, 'Guerra civil em ' + k.n + '! ' + c.n + ' pegou em armas.'); tle(g, 'war', 'Guerra civil em ' + k.n + ': ' + c.n + ' pegou em armas.', c.id, p.id); grabNear(g, p, c, k.id, n); declareWarSafe(g, c.id, k.id, 'guerra civil');
+  const c = addCiv(g, name, k.tech, { ideo: pick(g, ['rep', 'com', 'fas', 'teo']) }); birth(g, p, c, k.id, 'Guerra civil ' + emN(k.n) + '! ' + c.n + ' pegou em armas.'); tle(g, 'war', 'Guerra civil ' + emN(k.n) + ': ' + c.n + ' pegou em armas.', c.id, p.id); grabNear(g, p, c, k.id, n); declareWarSafe(g, c.id, k.id, 'guerra civil');
 }
-function canBirth(g) { if (!g.scn || g.scn.kind === 'reg') return false; /* modo Bongalia: so os reinos originais, ninguem volta */ if (g.turn < (g.nextB || 0)) return false; const L = g.c.filter(k => k.alive && k.id > 1).length; if (g.n0 == null) g.n0 = L; /* menos nações com o tempo: quanto mais acima do início, mais raro */ const r = L / Math.max(1, g.n0); if (R(g) > .45 / Math.pow(Math.max(r, .6), 5) || (L > 3 && (g.bN || 0) >= 1 + (g.dN || 0) * .7)) { g.nextB = g.turn + 6; return false; } g.bN = (g.bN || 0) + 1; g.nextB = g.turn + Math.round((40 + R(g) * 30) / g.opt.rev); return true; }
+function canBirth(g, par) { if (!g.scn || g.scn.kind === 'reg') return false; /* modo Bongalia e Regioes: so os reinos originais, ninguem volta */ if (g.turn < (g.nextB || 0)) return false; if (par && (par.nbT || 0) > g.turn) return false; const L = g.c.filter(k => k.alive && k.id > 1).length; if (g.n0 == null) g.n0 = L; /* menos nações com o tempo: quanto mais acima do início, mais raro */ const r = L / Math.max(1, g.n0); if (R(g) > .45 / Math.pow(Math.max(r, .6), 5) || (L > 3 && (g.bN || 0) >= 1 + (g.dN || 0) * .4 + g.n0 * .025)) { g.nextB = g.turn + 6; return false; } g.bN = (g.bN || 0) + 1; g.nextB = g.turn + Math.round((18 + R(g) * 18) / g.opt.rev); if (par) par.nbT = g.turn + 120; return true; }
 function tle(g, k, m, c, p) { const a = g.tle || (g.tle = []); a.push({ t: g.turn, k, m, c: c == null ? -1 : c, p: p == null ? -1 : p }); if (a.length > 3000) { const A = g.tleA || (g.tleA = []); for (const e of a.splice(0, 400)) if (TLE_KEEP.has(e.k) || e.k === "al" && e.m.includes("dissolvida")) A.push([e.t, e.k, e.m, e.c, e.p]); } }
 const TLE_KEEP = new Set(["dead", "indep", "back", "war", "peace", "gov", "cat", "nuke", "cup", "oly", "space", "rel", "unif"]);
 function tleAll(g) { return (g.tleA || []).map(x => ({ t: x[0], k: x[1], m: x[2], c: x[3], p: x[4] })).concat(g.tle || []); }
@@ -1050,7 +1077,7 @@ function newScenario(o) {
       mine.forEach(p => { p.rel = k.rel; p.a[k.id] = Math.round(p.pop * .018) * (p.id === k.cap ? 3 : 1); if (P[p.id].cs.length || p.pop > 9000) { p.ci.inf = Math.min(3, Math.floor(p.pop / 14000)); p.ci.com = Math.min(2, Math.floor(p.pop / 22000)); } if (p.co && p.eco > 1200) p.b.port = 1; }); if (P[k.cap]) g.p[k.cap].b.fort = 1; k.gold = Math.round(380 + mine.reduce((s, p) => s + p.eco, 0) * .02); }
     for (let a = 2; a < g.c.length; a++) for (let b = a + 1; b < g.c.length; b++) { const v = ri(g, -25, 30); g.rel[a][b] = g.rel[b][a] = v; }
     { const rp = P.reduce((s, q) => s + (q.pop || 0), 0), ip = g.p.reduce((s, q) => s + q.pop, 0), rg = P.reduce((s, q) => s + Math.max(0, q.gdp || 0), 0), ie = g.p.reduce((s, q) => s + q.eco, 0); g.popK = rp / Math.max(1, ip); g.gdpK = rg / Math.max(1, ie); g.temp = root.WW && root.WW[kind] && root.WW[kind].temp != null ? root.WW[kind].temp : kind === 'ww1' ? .1 : kind === 'ww2' ? .2 : 1.3; }
-    g.ini = g.p.map(p => p.own); attach(g, scnMap(o.scn.map)); log(g, ({ world: 'O mundo de ', brazil: 'A disputa entre os estados começa em ', bongas: 'A era dos Bongas começa em ' })[kind] + g.startY + (kind === 'world' ? ' está em suas mãos.' : '.'), 'big');
+    g.ini = g.p.map(p => p.own); attach(g, scnMap(o.scn.map)); log(g, (({ world: 'O mundo de ', brazil: 'A disputa entre os estados começa em ', bongas: 'A era dos Bongas começa em ' })[kind] || 'A história começa em ') + g.startY + (kind === 'world' ? ' está em suas mãos.' : '.'), 'big');
   };
   if (kind === 'bongas' && o.bmode === 'partilha') {
     const c = o.roster.map(r => mkBonga(g, r)); const land = P.map((p, i) => i).sort(() => 0), caps = []; const order = shuffle(g, land.filter(i => P[i].cs.length));
@@ -1095,8 +1122,8 @@ function setHumans(g, ids) { g.humans = ids.slice(); g.player = ids.length ? ids
 function passTurn(g) { const alive = g.humans.filter(h => g.c[h].alive); if (!alive.length) return true; const i = alive.indexOf(g.player), nx = alive[i + 1]; if (nx != null) { g.player = nx; return false; } g.player = alive[0]; return true; }
 
 { const dw0 = declareWar, ap0 = applyPeace;
-  declareWar = function (g, a, b, why) { const n0 = g.wars.length, r = dw0(g, a, b, why); if (g.wars.length > n0) { tradeCut(g, a, b); const w = g.wars[g.wars.length - 1], near = (x, foes) => isH(g, x) || foes.some(o => bord(g, x, o)) || R(g) < .15, A0 = w.a.slice(), B0 = w.b.slice(); w.a = A0.filter((x, i) => i === 0 || near(x, B0)); w.b = B0.filter((x, i) => i === 0 || near(x, A0)); rebuildW(g); w.a.concat(w.b).forEach(c => S(g.c[c], g).wars++); const sz = provs(g, a).length + provs(g, b).length; if (isH(g, a) || isH(g, b) || sz >= g.p.length * .05 || rank(g).slice(0, 10).some(x => x.id === a || x.id === b)) { w.big = 1; tle(g, 'war', g.c[a].n + ' declarou guerra a ' + g.c[b].n + (why ? ' (' + why + ')' : '') + '.', a, g.c[b].cap); } } return r; };
-  applyPeace = function (g, w, type, side) { if (type === 'annex' && !w.a.concat(w.b).some(c => isH(g, c))) { const wn = side === 'a' ? w.a : w.b; for (const x of (side === 'a' ? w.b : w.a)) { if (!g.c[x] || !g.c[x].alive) continue; const lim = Math.ceil(provs(g, x).length * ((g._few || 99) <= 4 ? .6 : .3)), mine = provs(g, x).filter(p => p.ctrl !== p.own && wn.includes(p.ctrl)).sort((a, b) => a.pop - b.pop); /* AoH2: sem limite de terras no tratado */ } } const big = w.big, A = g.c[w.a[0]], B = g.c[w.b[0]], wn = side === 'a' ? A : B, ls = side === 'a' ? B : A, r = ap0(g, w, type, side); if (type !== 'sq' && A && B) { S(wn, g).won++; S(ls, g).lost++; } if (big && A && B) tle(g, 'peace', type === 'sq' ? 'Paz entre ' + A.n + ' e ' + B.n + '.' : wn.n + ' venceu a guerra contra ' + ls.n + '.', wn.id, wn.cap); return r; }; }
+  declareWar = function (g, a, b, why) { const n0 = g.wars.length, r = dw0(g, a, b, why); if (g.wars.length > n0) { tradeCut(g, a, b); const w = g.wars[g.wars.length - 1], near = (x, foes) => isH(g, x) || foes.some(o => bord(g, x, o)) || R(g) < .15, A0 = w.a.slice(), B0 = w.b.slice(); w.a = A0.filter((x, i) => i === 0 || near(x, B0)); w.b = B0.filter((x, i) => i === 0 || near(x, A0)); rebuildW(g); w.a.concat(w.b).forEach(c => S(g.c[c], g).wars++); const sz = provs(g, a).length + provs(g, b).length; if (isH(g, a) || isH(g, b) || sz >= g.p.length * .05 || rank(g).slice(0, 10).some(x => x.id === a || x.id === b)) { w.big = 1; tle(g, 'war', g.c[a].n + ' declarou guerra ' + aN(g.c[b].n) + (why ? ' (' + why + ')' : '') + '.', a, g.c[b].cap); } } return r; };
+  applyPeace = function (g, w, type, side) { if (type === 'annex' && !w.a.concat(w.b).some(c => isH(g, c))) { const wn = side === 'a' ? w.a : w.b; for (const x of (side === 'a' ? w.b : w.a)) { if (!g.c[x] || !g.c[x].alive) continue; const lim = Math.ceil(provs(g, x).length * ((g._few || 99) <= 4 ? .6 : .3)), mine = provs(g, x).filter(p => p.ctrl !== p.own && wn.includes(p.ctrl)).sort((a, b) => a.pop - b.pop); /* AoH2: sem limite de terras no tratado */ } } const big = w.big, A = g.c[w.a[0]], B = g.c[w.b[0]], wn = side === 'a' ? A : B, ls = side === 'a' ? B : A, r = ap0(g, w, type, side); if (type !== 'sq' && A && B) { S(wn, g).won++; S(ls, g).lost++; } if (big && A && B) tle(g, 'peace', type === 'sq' ? 'Paz entre ' + A.n + ' e ' + B.n + '.' : wn.n + ' venceu a guerra contra ' + nN(ls.n) + '.', wn.id, wn.cap); return r; }; }
 /* ---------- GOVERNOS, ELEIÇÕES E LÍDERES ---------- */
 const NP = {
   lat: [['Mateus', 'Camila', 'Rafael', 'Fernanda', 'Thiago', 'Juliana', 'Diego', 'Valentina', 'Rodrigo', 'Beatriz', 'Sebastián', 'Isabela', 'Gustavo', 'Luciana', 'Andrés', 'Marina'], ['Almeida', 'Rocha', 'Vargas', 'Mendes', 'Herrera', 'Cardoso', 'Pereira', 'Morales', 'Teixeira', 'Fuentes', 'Barbosa', 'Castillo', 'Nogueira', 'Ramírez', 'Monteiro', 'Salazar']],
@@ -1114,11 +1141,11 @@ function S(k, g) { return k.st || (k.st = { born: g ? g.turn : 0, wars: 0, won: 
 const TITLE = { rep: 'Presidente', mon: 'Monarca', dit: 'Ditador', com: 'Secretário-geral', fas: 'Líder supremo', teo: 'Sumo sacerdote', tri: 'Chefe', hor: 'Khan', ari: 'Lorde', cid: 'Prefeito', ana: 'Sem governo' };
 function setLeader(g, k, n, title, img) { k.leader = { n, img: img || null, ini: n[0], t: title, atk: (R(g) - .4) * .1, eco: (R(g) - .4) * .1, since: g.turn }; S(k, g).leaders++; (k.lh = k.lh || []).push([g.turn, n, title]);  }
 function setGov(g, k, id, why) { let insp = null; if ((why === 'golpe' || why === 'rev') && id !== 'ana' && !k.bonga && R(g) < .35) { const nb = g.c.filter(o => o.alive && o.id > 1 && o.id !== k.id && ['rep', 'mon', 'dit', 'com', 'fas', 'teo'].includes(o.ideo) && o.ideo !== k.ideo && bord(g, k.id, o.id)); if (nb.length) { nb.sort((a, b) => pw(g, b.id) - pw(g, a.id)); id = nb[0].ideo; insp = nb[0].n; } }
-  if (k.ideo === id || k.bonga) return; const old = IDEO[k.ideo].n; k.ideo = id; (k.govS = k.govS || []).push([g.turn, id]); provs(g, k.id).forEach(p => p.st = clamp(p.st - .1, 0, 1));
+  if (k.ideo === id || k.bonga || k.fixGov) return; const old = IDEO[k.ideo].n; k.ideo = id; (k.govS = k.govS || []).push([g.turn, id]); provs(g, k.id).forEach(p => p.st = clamp(p.st - .1, 0, 1));
   if (why === 'golpe') S(k, g).coups++;
   if (id === 'ana') { k.anaT = g.turn + ri(g, 6, 30); k.leader = { n: 'Nenhum', ini: '–', t: TITLE.ana, atk: -.1, eco: -.1, img: null }; }
   else { setLeader(g, k, (id === 'dit' ? 'General ' : '') + fictName(g, k), TITLE[id] || 'Líder'); if (id === 'rep') k.elecT = g.turn + 48; }
-  const m = id === 'ana' ? k.n + ' mergulhou na anarquia.' : why === 'golpe' ? 'Golpe em ' + k.n + ': ' + old + ' deu lugar a ' + IDEO[id].n + ' com ' + k.leader.n + (insp ? ', inspirado em ' + insp : '') + '.' : k.n + ' mudou de ' + old + ' para ' + IDEO[id].n + '.'; log(g, m, 'pol', k.id); if (rankTop(g, k.id) || isH(g, k.id)) tle(g, 'gov', m, k.id, k.cap);
+  const m = id === 'ana' ? k.n + ' mergulhou na anarquia.' : why === 'golpe' ? 'Golpe ' + emN(k.n) + ': ' + old + ' deu lugar a ' + IDEO[id].n + ' com ' + k.leader.n + (insp ? ', inspirado em ' + insp : '') + '.' : k.n + ' mudou de ' + old + ' para ' + IDEO[id].n + '.'; log(g, m, 'pol', k.id); if (rankTop(g, k.id) || isH(g, k.id)) tle(g, 'gov', m, k.id, k.cap);
 }
 function rankTop(g, id) { return rank(g).slice(0, 15).some(x => x.id === id); }
 const SHIFT = { rep: [['dit', 60], ['com', 12], ['mon', 8], ['ana', 20]], mon: [['rep', 50], ['dit', 30], ['ana', 20]], dit: [['rep', 45], ['ana', 30], ['mon', 10], ['com', 15]], com: [['rep', 40], ['dit', 40], ['ana', 20]], def: [['rep', 50], ['dit', 35], ['ana', 15]] };
@@ -1126,12 +1153,12 @@ function pickW(g, l) { let t = l.reduce((s, x) => s + x[1], 0) * R(g); for (cons
 const HEIRS = ['Pedro', 'Lucas', 'Miguel', 'Arthur', 'Heitor', 'Theo', 'Davi', 'Bernardo', 'Samuel', 'Benício', 'Gael', 'Bento', 'Joaquim', 'Antônio', 'Francisco', 'Helena', 'Alice', 'Laura', 'Valentina', 'Isabela', 'Manuela', 'Júlia', 'Luísa', 'Cecília', 'Leonor', 'Aurora', 'Maitê', 'Lívia', 'Beatriz', 'Clara'], ROMAN = ['', '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII'];
 function dynasty(g, k) { const L = k.leader, founder = L.house || L.base || L.n, gen = (L.gen || 0) + 1, father = L.n, fam = (k.lh || []).filter(x => x[2] === 'Herdeiro').map(x => x[4] || x[1]).concat([founder]); const x = R(g); let first = x < .3 ? (L.first || founder) : x < .45 ? founder : pick(g, HEIRS), n;
   const uses = fam.filter(f => f === first).length; if (first === (L.first || founder) && x < .3) n = first + (uses <= 1 ? ' Filho' : ROMAN[Math.min(8, uses + 1)]); else n = first + (uses ? ROMAN[Math.min(8, uses + 1)] : '');
-  k.leader = { ...L, n, first, house: founder, base: founder, gen, by: (L.by != null ? L.by : year(g) - 60) + ri(g, 26, 38), da: ri(g, 70, 92), img: first === founder ? L.img : null, ini: first[0], atk: (R(g) - .4) * .1, eco: (R(g) - .4) * .1, since: g.turn }; S(k, g).leaders++; (k.lh = k.lh || []).push([g.turn, n, 'Herdeiro', father, first]); const fem = HEIRS.indexOf(first) >= 15; k.leader.fem = fem; k.lh[k.lh.length - 1].push(fem ? 'f' : 'm'); const m = n + ', ' + (fem ? 'herdeira' : 'herdeiro') + ' de ' + father + ', assumiu o ' + k.n + '.'; log(g, m, 'pol', k.id); tle(g, 'gov', m, k.id, k.cap); }
+  k.leader = { ...L, n, first, house: founder, base: founder, gen, by: Math.min(year(g) - 18, (L.by != null ? L.by : year(g) - 60) + ri(g, 26, 38)), da: ri(g, 70, 92), img: first === founder ? L.img : null, ini: first[0], atk: (R(g) - .4) * .1, eco: (R(g) - .4) * .1, since: g.turn }; S(k, g).leaders++; (k.lh = k.lh || []).push([g.turn, n, 'Herdeiro', father, first]); const fem = HEIRS.indexOf(first) >= 15; k.leader.fem = fem; k.lh[k.lh.length - 1].push(fem ? 'f' : 'm'); const m = n + ', ' + (fem ? 'herdeira' : 'herdeiro') + ' de ' + father + ', assumiu o trono ' + deN(k.n) + '.'; log(g, m, 'pol', k.id); tle(g, 'gov', m, k.id, k.cap); }
 function govTick(g) {
   for (const k of g.c) {
     if (!k.alive || k.id < 2) continue; if (k.bonga) { const L_ = k.leader; if (L_.by == null) { L_.by = year(g) - ri(g, 21, 25); L_.da = ri(g, 70, 92); } if (year(g) >= L_.by + L_.da || R(g) < .00004) dynasty(g, k); continue; } const H = isH(g, k.id);
     if (k.ideo === 'ana') { if (g.turn >= (k.anaT || 0)) { const id = pickW(g, [['rep', 50], ['dit', 25], ['mon', 10], ['com', 15]]); k.ideo = 'x'; k.ideo = 'ana'; setGov(g, k, id, 'fim'); } continue; }
-    if (k.ideo === 'rep' && g.turn >= (k.elecT == null ? (k.elecT = g.turn + ri(g, 3, 47)) : k.elecT)) election(g, k);
+    if (k.ideo === 'rep' && g.turn >= (k.elecT == null ? (k.elecT = g.turn + ri(g, 3, 47)) : k.elecT)) { if (g.scn && year(g) < 1789 && !k.bonga) { k.elecT = g.turn + 48; if (!H && !k.fixGov && R(g) < .5) setLeader(g, k, fictName(g, k), year(g) < 1000 ? 'Cônsul' : 'Doge'); } else election(g, k); }
     if (H) continue; if (R(g) < .0006 * g.opt.rev) { const st = provs(g, k.id).reduce((s, p) => s + p.st, 0) / Math.max(1, provs(g, k.id).length); let l = SHIFT[k.ideo] || SHIFT.def; if (st > .55) l = l.filter(x => x[0] !== 'ana'); setGov(g, k, pickW(g, l), k.ideo === 'mon' || k.ideo === 'rep' ? 'golpe' : 'rev'); continue; }
     if (k.ideo !== 'rep' && R(g) < .0045) setLeader(g, k, (k.ideo === 'dit' ? 'General ' : '') + fictName(g, k), TITLE[k.ideo] || 'Líder');
   }
@@ -1175,25 +1202,28 @@ function alName(g, a, b) { const used = new Set(Object.values(g.al).map(x => x.n
   return T() + ' ' + pick(g, AL_TEMA) + ' ' + (g.alN || 1); }
 const noAl = g => !g.scn || g.scn.kind === 'brazil' || g.scn.kind === 'reg';
 function allCreate(g, c, name) { if (noAl(g)) return 'Este mapa não tem alianças.'; const k = g.c[c]; if (k.ally != null) return 'Saia da aliança atual primeiro.'; if (k.dp < 6) return 'Faltam pontos de diplomacia (6).'; k.dp -= 6; const id = g.alN++; g.al[id] = { n: (name || alName(g, c)).slice(0, 48), m: [c], lead: c }; k.ally = id; log(g, k.n + ' fundou a ' + g.al[id].n + '.', 'dip', c); return null; }
-function allJoin(g, c, id) { if (noAl(g)) return 'Este mapa não tem alianças.'; const k = g.c[c], A = g.al[id]; if (!A) return 'Aliança inexistente.'; if (k.ally != null) return 'Saia da aliança atual primeiro.'; if (k.dp < 5) return 'Faltam pontos de diplomacia (5).'; k.dp -= 5; const v = A.m.reduce((s, x) => s + g.rel[c][x], 0) / A.m.length; if (A.m.some(x => isH(g, x)) === false && v + R(g) * 30 < 10) return 'A aliança recusou o pedido.'; A.m.push(c); k.ally = id; log(g, k.n + ' entrou na ' + A.n + '.', 'dip', c); return { m: 'Agora você faz parte da ' + A.n + '.' }; }
-function allInvite(g, c, t) { if (noAl(g)) return 'Este mapa não tem alianças.'; const k = g.c[c], T = g.c[t], A = g.al[k.ally]; if (!A) return 'Você não está em uma aliança.'; if (T.ally != null) return T.n + ' já tem aliança.'; if (k.dp < 4) return 'Faltam pontos de diplomacia (4).'; k.dp -= 4; if (!isH(g, t) && g.rel[c][t] + R(g) * 30 < 18) return T.n + ' recusou o convite.'; A.m.push(t); T.ally = k.ally; log(g, T.n + ' entrou na ' + A.n + '.', 'dip', c); return { m: T.n + ' aceitou.' }; }
+function allJoin(g, c, id) { if (noAl(g)) return 'Este mapa não tem alianças.'; const k = g.c[c], A = g.al[id]; if (!A) return 'Aliança inexistente.'; if (k.ally != null) return 'Saia da aliança atual primeiro.'; if (k.dp < 5) return 'Faltam pontos de diplomacia (5).'; k.dp -= 5; const v = A.m.reduce((s, x) => s + g.rel[c][x], 0) / A.m.length; if (A.m.some(o => atWar(g, c, o))) return 'Há membros dessa aliança em guerra com você.'; if (A.m.some(x => isH(g, x)) === false && v + R(g) * 30 < 10) return 'A aliança recusou o pedido.'; A.m.push(c); k.ally = id; log(g, k.n + ' entrou na ' + A.n + '.', 'dip', c); return { m: 'Agora você faz parte da ' + A.n + '.' }; }
+function allInvite(g, c, t) { if (noAl(g)) return 'Este mapa não tem alianças.'; const k = g.c[c], T = g.c[t], A = g.al[k.ally]; if (!A) return 'Você não está em uma aliança.'; if (T.ally != null) return T.n + ' já tem aliança.'; if (A.m.some(o => atWar(g, t, o))) return T.n + ' está em guerra com um membro da aliança.'; if (k.dp < 4) return 'Faltam pontos de diplomacia (4).'; k.dp -= 4; if (!isH(g, t) && g.rel[c][t] + R(g) * 30 < 18) return T.n + ' recusou o convite.'; A.m.push(t); T.ally = k.ally; log(g, T.n + ' entrou na ' + A.n + '.', 'dip', c); return { m: T.n + ' aceitou.' }; }
 function allKick(g, c, t) { const k = g.c[c], A = g.al[k.ally]; if (!A || A.lead !== c) return 'Só o líder expulsa.'; A.m = A.m.filter(x => x !== t); g.c[t].ally = null; relCh(g, c, t, -30); log(g, g.c[t].n + ' foi expulso da ' + A.n + '.', 'dip', c); return null; }
 function predictWar(g, a, b) { const A = new Set([a]), B = new Set([b]), ka = g.c[a], kb = g.c[b]; for (const o of g.c) { if (!o.alive || o.id < 2 || o.id === a || o.id === b) continue; if (o.lord === b || hasD(g, b, o.id, 'dp') || hasD(g, b, o.id, 'gua') || (kb.ally != null && o.ally === kb.ally && o.ally !== ka.ally)) B.add(o.id); else if (o.lord === a || (ka.ally != null && o.ally === ka.ally && o.ally !== kb.ally)) A.add(o.id); } return { a: [...A], b: [...B] }; }
 
 /* ---------- NOMES, PARTIDOS, GUERRAS MUNDIAIS, UNIFICAÇÕES E COPAS ---------- */
 function placeName(g, p) { const d = g.map.ps && g.map.ps[p.id], raw = (d && d.r) || p.n, base = raw.split(' - ')[0].split(' – ')[0].trim(), used = n => g.c.some(k => k.n === n); if (!used(base)) return base; if (!used(p.n)) return p.n; return used('República de ' + base) ? 'Estado de ' + base : 'República de ' + base; }
 const GPT = ['Partido Liberal', 'Partido Social-Democrata', 'Partido Conservador', 'Partido Verde', 'Partido Trabalhista', 'Partido Nacional', 'Aliança Democrática', 'Partido do Povo', 'Frente Cívica', 'Partido Progressista'];
+/* genero pelo primeiro nome (para "reeleito/reeleita") */
+const FEM = new Set(['Beatriz', 'Emily', 'Grace', 'Sarah', 'Hannah', 'Alice', 'Rachel', 'Élise', 'Margot', 'Nour', 'Mariam', 'Zainab', 'Thandiwe', 'Adaeze', 'Wanjiru', 'Lindiwe', 'Lakshmi', 'Mei', 'Seo-yeon', 'Linh', 'Aiko', 'Dewi', 'Siti', 'Simone', 'Dilma', 'Isabel', 'Raquel', 'Ester', 'Ruth']), MASC_A = new Set(['Moussa', 'Aditya', 'Luca', 'Nikita', 'Joshua', 'Akira', 'Kwabena', 'Garcia', 'Costa', 'Barbosa', 'Moura', 'Silva']);
+const femN = n => { const f = String(n || '').split(' ')[0]; return FEM.has(f) || (/a$/.test(f) && !MASC_A.has(f)); };
 function election(g, k) {
   S(k, g).elec++; k.elecT = g.turn + 48; const inc = k.leader.n, can = [], isBR = k.a3 === 'BRA' || /^REG/.test(k.a3 || ''), y = year(g), pool = isBR ? (root.BR_CAND2 || (root.BR_CAND || []).map(c => [c[0], c[1], '?', 0])).filter(c => c[0] !== inc && !(k.brUsed || []).includes(c[0]) && (c[3] ? y >= 2030 && y <= 2058 : y <= 2042)) : [];
   const fp = () => isBR && root.BR_PARTIES ? pick(g, root.BR_PARTIES.slice(0, 13))[0] : pick(g, GPT), termOk = (k.terms || 0) < 2; if (termOk) can.push({ n: inc, img: k.leader.img, p: k.party || fp(), w: 25 + k.hap * 70 + R(g) * 35, inc: 1 });
   const BIG = root.BR_PARTIES ? root.BR_PARTIES.slice(0, 13).map(p => p[0]) : [], seen = {}, order = shuffle(g, pool.slice()), add = (big, max) => { let n = 0; for (const c of order) { if (n >= max || can.length >= 4 || seen[c[2]] || BIG.includes(c[2]) !== big) continue; seen[c[2]] = 1; can.push({ n: c[0], img: c[1], p: c[2], w: R(g) * (big ? 85 : 38) }); n++; } }; add(true, 3); add(false, 1); while (can.length < 3) can.push({ n: fictName(g, k), img: null, p: fp(), w: R(g) * 80 });
   can.sort((a, b) => b.w - a.w); const w = can[0], tot = can.reduce((s, c) => s + c.w, 0), pc = Math.round(w.w / tot * 100);
   if (w.inc) k.terms = (k.terms || 0) + 1; else { k.terms = 1; setLeader(g, k, w.n, 'Presidente', w.img); k.party = w.p; if (isBR && pool.some(c => c[0] === w.n)) (k.brUsed = k.brUsed || []).push(w.n); } const pw_ = S(k, g).pty || (S(k, g).pty = {}); pw_[w.p] = (pw_[w.p] || 0) + 1;
-  const m = 'Eleições em ' + k.n + ': ' + w.n + ' (' + w.p + ')' + (w.inc ? ' foi reeleito' : ' venceu') + ' com ' + pc + '% dos votos.'; log(g, m, 'pol', k.id); if (rankTop(g, k.id) || isH(g, k.id)) tle(g, 'elec', m, k.id, k.cap);
+  const m = 'Eleições ' + emN(k.n) + ': ' + w.n + ' (' + w.p + ')' + (w.inc ? (k.leader && k.leader.fem || femN(w.n) ? ' foi reeleita' : ' foi reeleito') : ' venceu') + ' com ' + pc + '% dos votos.'; log(g, m, 'pol', k.id); if (rankTop(g, k.id) || isH(g, k.id)) tle(g, 'elec', m, k.id, k.cap);
   if (isH(g, k.id)) g.inbox.push({ to: k.id, k: 'info', title: 'Resultado das eleições', text: m + ' Disputaram: ' + can.map(c => c.n + ' (' + c.p + ')').join(', ') + '.' });
 }
-function worldWar(g) { const bl = Object.values(g.al).map(a => ({ a, m: a.m.filter(c => g.c[c].alive) })).filter(x => x.m.length >= 3).sort((x, y) => y.m.length - x.m.length); if (bl.length < 2) return; const [A, B] = bl; g.wwN = (g.wwN || 0) + 1; const why = g.wwN + 'ª Guerra Mundial'; const w = { id: g.wN++, a: A.m.slice(), b: B.m.slice(), t: g.turn, sc: 0, why, big: 1 }; g.wars.push(w); rebuildW(g); w.a.concat(w.b).forEach(c => S(g.c[c], g).wars++); const m = 'Começou a ' + why + ': ' + A.a.n + ' contra ' + B.a.n + '.'; log(g, m, 'big'); tle(g, 'war', m, A.m[0], g.c[B.m[0]].cap); }
-function unify(g) { const l = g.c.filter(k => k.alive && k.id > 1 && !k.bonga && !isH(g, k.id) && k.ideo !== 'ana'), a = l.length ? pick(g, l) : null; if (!a) return; const n = nbC(g, a.id).filter(o => !o.bonga && !isH(g, o.id) && o.ideo === a.ideo && g.rel[a.id][o.id] > 45 && !atWar(g, a.id, o.id) && provs(g, o.id).length <= provs(g, a.id).length); if (!n.length) return; const b = pick(g, n); for (const p of provs(g, b.id)) { p.own = p.ctrl = a.id; p.core = p.core.concat([a.id]); if (p.a[b.id]) { p.a[a.id] = (p.a[a.id] || 0) + p.a[b.id]; delete p.a[b.id]; } } const m = b.n + ' e ' + a.n + ' se unificaram sob o nome ' + a.n + '.'; log(g, m, 'big', a.id); tle(g, 'unif', m, a.id, a.cap); g.unifN = (g.unifN || 0) + 1; }
+function worldWar(g) { const bl = Object.values(g.al).map(a => ({ a, m: a.m.filter(c => g.c[c].alive) })).filter(x => x.m.length >= 3).sort((x, y) => y.m.length - x.m.length); if (bl.length < 2) return; const [A, B] = bl; const why = year(g) >= 1900 ? (g.wwN = (g.wwN || 0) + 1) + 'ª Guerra Mundial' : 'Grande Guerra de ' + year(g); const w = { id: g.wN++, a: A.m.slice(), b: B.m.slice(), t: g.turn, sc: 0, why, big: 1 }; g.wars.push(w); rebuildW(g); w.a.concat(w.b).forEach(c => S(g.c[c], g).wars++); const m = 'Começou a ' + why + ': ' + A.a.n + ' contra ' + B.a.n + '.'; log(g, m, 'big'); tle(g, 'war', m, A.m[0], g.c[B.m[0]].cap); }
+function unify(g) { const l = g.c.filter(k => k.alive && k.id > 1 && !k.bonga && !isH(g, k.id) && k.ideo !== 'ana'), a = l.length ? pick(g, l) : null; if (!a) return; const n = nbC(g, a.id).filter(o => !o.bonga && !isH(g, o.id) && o.ideo === a.ideo && g.rel[a.id][o.id] > 45 && !atWar(g, a.id, o.id) && !wmCount(g, o.id) && !wmCount(g, a.id) && provs(g, o.id).length <= provs(g, a.id).length); if (!n.length) return; const b = pick(g, n); for (const p of provs(g, b.id)) { p.own = a.id; if (p.ctrl === b.id) p.ctrl = a.id; p.core = p.core.concat([a.id]); if (p.a[b.id]) { p.a[a.id] = (p.a[a.id] || 0) + p.a[b.id]; delete p.a[b.id]; } } checkDead(g); const m = b.n + ' e ' + a.n + ' se unificaram sob o nome ' + a.n + '.'; log(g, m, 'big', a.id); tle(g, 'unif', m, a.id, a.cap); g.unifN = (g.unifN || 0) + 1; }
 const SPACE = [[1957, 'colocou o primeiro satélite em órbita', 30], [1961, 'levou o primeiro ser humano ao espaço', 31], [1969, 'pousou o primeiro ser humano na Lua', 33], [1998, 'montou uma estação espacial permanente', 36], [2030, 'levou o primeiro ser humano a Marte', 41], [2060, 'fundou a primeira colônia em Marte', 45], [2100, 'mandou uma nave tripulada para fora do Sistema Solar', 50]];
 function spaceTick(g) { if (g.spc == null) { g.spc = 0; while (g.spc < SPACE.length && SPACE[g.spc][0] <= g.startY && g.startY >= 1950) g.spc++; } const st = SPACE[g.spc]; if (!st || year(g) < st[0] - 15 || R(g) > .0011) return; const c = rank(g).slice(0, 6).map(x => g.c[x.id]).filter(k => k && k.alive && k.tech >= st[2] && !k.bonga || k && k.alive && k.bonga && k.tech >= st[2]); if (!c.length) return; const k = c[Math.floor(R(g) * c.length)]; g.spc++; (g.space = g.space || []).push({ y: year(g), c: k.n, m: st[1] }); k.inf = (k.inf || 0) + 6; k.hap = clamp(k.hap + .04, 0, 1); provs(g, k.id).forEach(p => p.st = clamp(p.st + .03, 0, 1)); S(k, g).space = (S(k, g).space || 0) + 1; const m = 'Corrida espacial: ' + k.n + ' ' + st[1] + '!'; log(g, m, 'big', k.id); tle(g, 'space', m, k.id, k.cap); }
 function endgameTick(g) { }
@@ -1220,7 +1250,7 @@ function cupTick(g) {
   const target = n === 48 ? 32 : n; if (n === 8) adv = T.slice(); else if (n === 48) adv = adv.concat(thirds.sort((a, b) => b.pts - a.pts || b.gd - a.gd).slice(0, target - adv.length)); shuffle(g, adv); let round = adv, third = null, fin = null;
   while (round.length > 1) { const nx = [], los = []; for (let i = 0; i + 1 < round.length; i += 2) { const [x, y2, pen] = match(g, round[i], round[i + 1], true), w = x > y2 ? round[i] : round[i + 1], l = x > y2 ? round[i + 1] : round[i]; nx.push(w); los.push(l); if (round.length === 2) fin = { a: w.k.n, b: l.k.n, x: Math.max(x, y2), y: Math.min(x, y2), pen }; } if (round.length === 4) third = los; round = nx; }
   const ch = round[0].k; S(ch, g).cups = (S(ch, g).cups || 0) + 1; T.forEach(t => t.k.cupF = clamp((t.k.cupF || 0) + (t.k === ch ? 1 : (R(g) - .5) * 1.5), -6, 6)); const c = { y, host: host.map(k => k.n), ch: ch.n, chI: ch.id, vice: fin.b, third: third ? third.map(t => t.k.n) : [], score: fin.x + ' x ' + fin.y + (fin.pen ? ' nos pênaltis' : ''), n, out: out.map(k => k.n) }; (g.cups = g.cups || []).push(c); { const c_ = g.cups[g.cups.length - 201]; if (c_ && c_.out.length) c_.out = []; }
-  const m = 'Copa do Mundo de ' + y + ': ' + ch.n + ' campeão sobre ' + fin.b + ' (' + c.score + '), sede em ' + c.host.join(', ') + '.' + (out.length ? ' Fora por guerra: ' + out.slice(0, 6).map(k => k.n).join(', ') + (out.length > 6 ? ' e mais ' + (out.length - 6) : '') + '.' : ''); log(g, m, 'big', ch.id); tle(g, 'cup', m, ch.id, ch.cap);
+  const m = 'Copa do Mundo de ' + y + ': ' + ch.n + ' campeão sobre ' + fin.b + ' (' + c.score + '), sede ' + joinE(c.host.map(emN)) + '.' + (out.length ? ' Fora por guerra: ' + out.slice(0, 6).map(k => k.n).join(', ') + (out.length > 6 ? ' e mais ' + (out.length - 6) : '') + '.' : ''); log(g, m, 'big', ch.id); tle(g, 'cup', m, ch.id, ch.cap);
 }
 
 /* ---------- TRATADOS DE PAZ E PONTUAÇÃO ---------- */
@@ -1229,10 +1259,10 @@ function scoreAll(g) { const al = g.c.filter(k => k.alive && k.id > 1), c0 = sco
 const scoreParts = (g, c) => { const r = scoreAll(g).get(c); return r ? r.parts : null; };
 function capit(g, x, wn) { const k = g.c[x]; if (!k || !k.alive || k.cap < 0 || !g.p[k.cap] || !wn.includes(g.p[k.cap].ctrl)) return false; const l = provs(g, x); return l.filter(p => wn.includes(p.ctrl)).length >= l.length * ((g._few || 99) <= 4 ? .35 : .5); }
 function occupiedBy(g, w, side) { const wn = side === 'a' ? w.a : w.b, ls = side === 'a' ? w.b : w.a; return g.p.filter(p => p.ctrl !== p.own && wn.includes(p.ctrl) && ls.includes(p.own)).sort((x, y) => x.pop - y.pop); }
-function applyTreaty(g, w, side, ids) { const wn = side === 'a' ? w.a : w.b, ls = side === 'a' ? w.b : w.a, A = g.c[wn[0]], B = g.c[ls[0]], big = w.big, cpt = new Set(ls.filter(x => capit(g, x, wn))); let n = 0; for (const id of ids) { const p = g.p[id]; if (p.ctrl === p.own || !wn.includes(p.ctrl) || !ls.includes(p.own)) continue; if (p.id === g.c[p.own].cap) g.c[p.own].cap = -1; g.c[p.ctrl].inf += 1.4; p.own = p.ctrl; p.st = clamp(p.st - .22, .05, 1); n++; } w.big = 0; applyPeace(g, w, 'sq', side); for (const a of w.a) for (const b of w.b) setD(g, a, b, 'truce', 72); S(A, g).won++; S(B, g).lost++; const m = B.n + ' cedeu ' + n + (n === 1 ? ' território' : ' territórios') + ' a ' + A.n + ' em tratado de paz.'; log(g, m, 'peace', A.id); if (big || isH(g, A.id) || isH(g, B.id)) tle(g, 'peace', m, A.id, A.cap); return n; }
+function applyTreaty(g, w, side, ids) { const wn = side === 'a' ? w.a : w.b, ls = side === 'a' ? w.b : w.a, A = g.c[wn[0]], B = g.c[ls[0]], big = w.big, cpt = new Set(ls.filter(x => capit(g, x, wn))); let n = 0; for (const id of ids) { const p = g.p[id]; if (p.ctrl === p.own || !wn.includes(p.ctrl) || !ls.includes(p.own)) continue; if (p.id === g.c[p.own].cap) g.c[p.own].cap = -1; g.c[p.ctrl].inf += 1.4; p.own = p.ctrl; p.st = clamp(p.st - .22, .05, 1); n++; } w.big = 0; applyPeace(g, w, 'sq', side); for (const a of w.a) for (const b of w.b) setD(g, a, b, 'truce', 72); consolidate(g, new Set(w.a.concat(w.b)), true); S(A, g).won++; S(B, g).lost++; if (!n) return n; const m = B.n + ' cedeu ' + n + (n === 1 ? ' território' : ' territórios') + ' ' + aN(A.n) + ' em tratado de paz.'; log(g, m, 'peace', A.id); if (big || isH(g, A.id) || isH(g, B.id)) tle(g, 'peace', m, A.id, A.cap); return n; }
 function winnerAccepts(g, w, side, frac) { const wn = (side === 'a' ? w.a : w.b)[0], k = g.c[wn], age = g.turn - w.t, sc = Math.abs(warScore(g, w)), size = provs(g, wn).length; return frac * .55 + age * .012 + (k.hap < .5 ? .12 : 0) + Math.min(.2, size * .002) - sc * .25 + R(g) * .25 > .5; }
-function treatyTick(g) { aohPeace(g); for (const w of g.wars.slice()) { if (g.turn - w.t < 6 || R(g) > .1) continue; const sc = warScore(g, w), side = sc >= 0 ? 'a' : 'b', ls = side === 'a' ? w.b : w.a, wn = side === 'a' ? w.a : w.b; if (!g.c[ls[0]] || !g.c[wn[0]]) continue; if (!w.a.concat(w.b).some(c => isH(g, c))) continue; if (isH(g, ls[0])) { if (isH(g, wn[0]) || (w.dem || 0) > g.turn || g.inbox.some(m => m.k === 'peace' && m.w === w.id)) continue; const oc = occupiedBy(g, w, side); if (!oc.length) continue; w.dem = g.turn + 12; const n = Math.max(1, Math.min(oc.length, Math.ceil(oc.length * (.5 + Math.abs(sc) * .4)))), ids = oc.slice(0, n).map(p => p.id); g.inbox.push({ to: ls[0], k: 'peace', t: 'treaty', w: w.id, side, ids, title: g.c[wn[0]].n + ' exige um tratado', text: g.c[wn[0]].n + ' aceita a paz se você ceder ' + n + ' território(s): ' + ids.slice(0, 6).map(i => g.p[i].n).join(', ') + (n > 6 ? ' e outros' : '') + '. Recusar mantém a guerra.' }); continue; } const occ = occupiedBy(g, w, side); if (!occ.length) { if (g.turn - w.t > 30 && !isH(g, wn[0])) applyPeace(g, w, 'sq', side); continue; } const n = Math.max(1, Math.min(occ.length, Math.ceil(occ.length * (.3 + Math.abs(sc) * .4)), occ.length)), ids = occ.slice(0, n).map(p => p.id), L = g.c[ls[0]], W = g.c[wn[0]]; if (isH(g, wn[0])) { if (!g.inbox.some(m => m.k === 'peace' && m.w === w.id)) g.inbox.push({ to: wn[0], k: 'peace', t: 'treaty', w: w.id, side, ids, title: 'Proposta de tratado de ' + L.n, text: L.n + ' oferece ' + n + ' território(s) ocupado(s): ' + ids.slice(0, 6).map(i => g.p[i].n).join(', ') + (n > 6 ? ' e outros' : '') + '. Aceitar encerra a guerra; recusar continua a invasão.' }); continue; } if (winnerAccepts(g, w, side, n / occ.length)) applyTreaty(g, w, side, ids); else if (w.big) log(g, W.n + ' recusou a oferta de ' + L.n + ' e continua a invasão.', 'war', W.id); } }
-function playerTreaty(g, w, pct) { const c = g.player, mySide = w.a.includes(c) ? 'a' : 'b', side = mySide === 'a' ? 'b' : 'a', occ = occupiedBy(g, w, side); if (pct === 0 || !occ.length) { const sc = warScore(g, w) * (mySide === 'a' ? 1 : -1); if (sc + (g.turn - w.t) * .008 > -.1) { applyPeace(g, w, 'sq', mySide); return { ok: true, m: 'Paz sem perdas assinada.' }; } return { ok: false, m: 'O inimigo quer mais do que uma paz sem perdas.' }; } const n = Math.max(1, Math.round(occ.length * pct)), ids = occ.slice(0, n).map(p => p.id); if (winnerAccepts(g, w, side, n / occ.length)) { applyTreaty(g, w, side, ids); return { ok: true, m: 'Tratado aceito: ' + n + ' território(s) cedido(s).' }; } return { ok: false, m: g.c[(side === 'a' ? w.a : w.b)[0]].n + ' recusou e continua a invasão.' }; }
+function treatyTick(g) { aohPeace(g); for (const w of g.wars.slice()) { if (!g.wars.includes(w) || !w.a.length || !w.b.length) continue; if (g.turn - w.t < 6 || R(g) > .1) continue; const sc = warScore(g, w), side = sc >= 0 ? 'a' : 'b', ls = side === 'a' ? w.b : w.a, wn = side === 'a' ? w.a : w.b; if (!g.c[ls[0]] || !g.c[wn[0]]) continue; if (!w.a.concat(w.b).some(c => isH(g, c))) continue; if (isH(g, ls[0])) { if (isH(g, wn[0]) || (w.dem || 0) > g.turn || g.inbox.some(m => m.k === 'peace' && m.w === w.id)) continue; const oc = occupiedBy(g, w, side); if (!oc.length) continue; w.dem = g.turn + 12; const n = Math.max(1, Math.min(oc.length, Math.ceil(oc.length * (.5 + Math.abs(sc) * .4)))), ids = oc.slice(0, n).map(p => p.id); g.inbox.push({ to: ls[0], k: 'peace', t: 'treaty', w: w.id, side, ids, title: g.c[wn[0]].n + ' exige um tratado', text: g.c[wn[0]].n + ' aceita a paz se você ceder ' + n + ' território(s): ' + ids.slice(0, 6).map(i => g.p[i].n).join(', ') + (n > 6 ? ' e outros' : '') + '. Recusar mantém a guerra.' }); continue; } const occ = occupiedBy(g, w, side); if (!occ.length) { if (g.turn - w.t > 30 && !isH(g, wn[0])) applyPeace(g, w, 'sq', side); continue; } const n = Math.max(1, Math.min(occ.length, Math.ceil(occ.length * (.3 + Math.abs(sc) * .4)), occ.length)), ids = occ.slice(0, n).map(p => p.id), L = g.c[ls[0]], W = g.c[wn[0]]; if (isH(g, wn[0])) { if (!g.inbox.some(m => m.k === 'peace' && m.w === w.id)) g.inbox.push({ to: wn[0], k: 'peace', t: 'treaty', w: w.id, side, ids, title: 'Proposta de tratado ' + deN(L.n), text: L.n + ' oferece ' + n + ' território(s) ocupado(s): ' + ids.slice(0, 6).map(i => g.p[i].n).join(', ') + (n > 6 ? ' e outros' : '') + '. Aceitar encerra a guerra; recusar continua a invasão.' }); continue; } if (winnerAccepts(g, w, side, n / occ.length)) applyTreaty(g, w, side, ids); else if (w.big) log(g, W.n + ' recusou a oferta ' + deN(L.n) + ' e continua a invasão.', 'war', W.id); } }
+function playerTreaty(g, w, pct) { const c = g.player, mySide = w.a.includes(c) ? 'a' : 'b', side = mySide === 'a' ? 'b' : 'a', occ = occupiedBy(g, w, side); if (pct === 0 || !occ.length) { const sc = (warScore(g, w) || 0) * (mySide === 'a' ? 1 : -1); if (g.turn - w.t < 6 && sc < .1) return { ok: false, m: 'O inimigo ainda não aceita negociar: a guerra mal começou.' }; if (sc + Math.min(.15, (g.turn - w.t) * .008) > -.1) { applyPeace(g, sepW(g, w, c), 'sq', mySide); return { ok: true, m: 'Paz sem perdas assinada.' }; } return { ok: false, m: 'O inimigo quer mais do que uma paz sem perdas.' }; } const n = Math.max(1, Math.round(occ.length * pct)), ids = occ.slice(0, n).map(p => p.id); if (winnerAccepts(g, w, side, n / occ.length)) { applyTreaty(g, sepW(g, w, c), side, ids); return { ok: true, m: 'Tratado aceito: ' + n + ' território(s) cedido(s).' }; } return { ok: false, m: g.c[(side === 'a' ? w.a : w.b)[0]].n + ' recusou e continua a invasão.' }; }
 
 /* ---------- LEIS ---------- */
 const LAWS = {
@@ -1261,9 +1291,9 @@ function embargo(g, a, b) { const A = g.c[a]; A.emb = A.emb || []; if (A.emb.inc
 const SPY = { tech: ['Roubar tecnologia', 4], sab: ['Sabotar a economia', 3], rev: ['Incitar revolta', 4], golpe: ['Financiar golpe', 8] };
 function spyChance(g, a, b, op) { const A = g.c[a], B = g.c[b]; return clamp(.62 + (A.tech - B.tech) * .02 - (B.ideo === 'dit' ? .1 : 0) - (op === 'golpe' ? .35 : 0) - (LW(B, 'imp') === 'cens' ? .05 : 0), .05, .9); }
 function spyOp(g, a, b, op) { const A = g.c[a], B = g.c[b]; if (!SPY[op]) return 'Operação inválida.'; A.spy = A.spy || 0; if (A.spy < SPY[op][1]) return 'Faltam agentes (' + SPY[op][1] + ').'; if (op === 'golpe' && (isH(g, b) || B.bonga)) return 'Esse governo é protegido demais.'; A.spy -= SPY[op][1]; const ok = R(g) < spyChance(g, a, b, op); let m;
-  if (ok) { if (op === 'tech') { A.resP += techCost(A.tech) * (B.tech > A.tech ? .5 : .15) * Math.min(1, techFr(g, A)); m = 'Tecnologia de ' + B.n + ' roubada.'; } else if (op === 'sab') { B.gold *= .88; const p = pick(g, provs(g, b)); if (p) p.eco *= .9; m = 'Economia de ' + B.n + ' sabotada.'; } else if (op === 'rev') { const p = pick(g, provs(g, b).filter(q => q.id !== B.cap)); if (p) { p.st = clamp(p.st - .3, 0, 1); p.a[REB] = (p.a[REB] || 0) + Math.round(p.pop * .03); p.rf = p.rf || rebFaction(g, p); } m = 'Revolta incitada em ' + B.n + '.'; } else { setGov(g, B, pick(g, ['dit', 'rep']), 'golpe'); m = 'Golpe financiado em ' + B.n + '.'; } }
-  else m = 'A operação contra ' + B.n + ' falhou.';
-  if (!ok || R(g) < .2) { relCh(g, a, b, -30); A.inf += 4; const t = 'Espiões de ' + A.n + ' foram descobertos em ' + B.n + '.'; log(g, t, 'dip', a); if (isH(g, a) || isH(g, b) || rankTop(g, a)) tle(g, 'spy', t, a, B.cap); if (!ok) m += ' Os agentes foram descobertos.'; else m += ' Mas os agentes foram descobertos.'; }
+  if (ok) { if (op === 'tech') { A.resP += techCost(A.tech) * (B.tech > A.tech ? .5 : .15) * Math.min(1, techFr(g, A)); m = 'Tecnologia ' + deN(B.n) + ' roubada.'; } else if (op === 'sab') { B.gold *= .88; const p = pick(g, provs(g, b)); if (p) p.eco *= .9; m = 'Economia ' + deN(B.n) + ' sabotada.'; } else if (op === 'rev') { const p = pick(g, provs(g, b).filter(q => q.id !== B.cap)); if (p) { p.st = clamp(p.st - .3, 0, 1); p.a[REB] = (p.a[REB] || 0) + Math.round(p.pop * .03); p.rf = p.rf || rebFaction(g, p); } m = 'Revolta incitada ' + emN(B.n) + '.'; } else { setGov(g, B, pick(g, ['dit', 'rep']), 'golpe'); m = 'Golpe financiado ' + emN(B.n) + '.'; } }
+  else m = 'A operação contra ' + nN(B.n) + ' falhou.';
+  if (!ok || R(g) < .2) { relCh(g, a, b, -30); A.inf += 4; const t = 'Espiões ' + deN(A.n) + ' foram descobertos ' + emN(B.n) + '.'; log(g, t, 'dip', a); if (isH(g, a) || isH(g, b) || rankTop(g, a)) tle(g, 'spy', t, a, B.cap); if (!ok) m += ' Os agentes foram descobertos.'; else m += ' Mas os agentes foram descobertos.'; }
   return { m }; }
 /* ---------- REVOLTAS COM BANDEIRA ---------- */
 function rebFaction(g, p) { const d = g.map.ps && g.map.ps[p.id], base = ((d && d.r) || p.n).split(' - ')[0]; return { n: pick(g, ['Movimento pela Independência de ', 'Frente de Libertação de ', 'Resistência de ']) + base, col: pal(g) }; }
@@ -1278,10 +1308,106 @@ function sysTick(g) { climTick(g); relTick(g); for (const k of g.c) { if (!k.ali
   if (R(g) < .004) { const key = pick(g, Object.keys(LAWS)), opts = Object.keys(LAWS[key].o), v = pick(g, opts); if ((k.gold > 600 || v !== 'pub') && !(k.ideo === 'rep' && v === 'cens')) { LW(k, key); k.law[key] = v; } }
   if ((k.tr || []).length < 4 && R(g) < .01) { const cand = nbC(g, k.id).filter(o => !(k.tr || []).includes(o.id) && !atWar(g, k.id, o.id) && g.rel[k.id][o.id] > 20); if (cand.length) tradeSign(g, k.id, pick(g, cand).id); }
   if (k.spy >= 6 && R(g) < .01) { const r = k.rival > 1 && g.c[k.rival] && g.c[k.rival].alive ? k.rival : null; if (r && !isH(g, r)) spyOp(g, k.id, r, pick(g, ['tech', 'sab', 'rev'])); } } }
+/* ---------- FRONTEIRAS, COLÔNIAS, VASSALOS E COALIZÕES ---------- */
+/* massas de terra (ilhas/continentes), calculadas uma vez por mapa */
+function landM(g) { const m = g.map; if (m.lm) return m.lm; const P = m.neigh.length, lm = new Int32Array(P).fill(-1); let n = 0; for (let i = 0; i < P; i++) { if (lm[i] >= 0) continue; const q = [i]; lm[i] = n; while (q.length) { const x = q.pop(); for (const y of m.neigh[x]) if (lm[y] < 0) { lm[y] = n; q.push(y); } } n++; } m.lm = lm; return lm; }
+/* colonia = provincia sem ligacao por terra propria com a capital e longe dela (outro continente ou muito distante). Recalculado na primeira consulta de cada turno (deterministico apos carregar), nao vai para o save */
+function colCache(g) { const P = g.p.length, cc = new Uint8Array(P);
+  if (g.scn && g.scn.map !== 'brazil') { const m = g.map, lm = landM(g), thr = (.06 * m.W) ** 2, seen = new Uint8Array(P);
+    for (const k of g.c) { if (!k.alive || k.id < 2 || k.cap < 0 || g.p[k.cap].own !== k.id) continue; const q = [k.cap]; seen[k.cap] = 1; while (q.length) { const x = q.pop(); for (const n of m.neigh[x]) if (!seen[n] && g.p[n].own === k.id) { seen[n] = 1; q.push(n); } } }
+    const ps = m.ps, home = (i, j) => ps && ps[i] && ps[j] && ps[i].c === ps[j].c; /* mesmo pais moderno da capital = terra natal, nunca colonia */
+    for (const p of g.p) { if (p.own < 2 || seen[p.id]) continue; const k = g.c[p.own]; if (k.cap < 0 || home(p.id, k.cap)) continue; if (lm[p.id] !== lm[k.cap] || (m.cx[p.id] - m.cx[k.cap]) ** 2 + (m.cy[p.id] - m.cy[k.cap]) ** 2 > thr) cc[p.id] = 1; } }
+  cc.t = g.turn; Object.defineProperty(g, '_cc', { value: cc, writable: true, configurable: true, enumerable: false }); return cc; }
+const colC = g => g._cc && g._cc.t === g.turn && g._cc.length === g.p.length ? g._cc : colCache(g);
+/* estabilidade (so nos cenarios historicos): povo de outra nacao (mais se ela ainda existe), imperio grande demais para o tamanho de origem e colonias que querem independencia (nacionalismo cresce depois de 1770) */
+function stPen(g, p, k, y) { if (lastK(g)) return 0; let v = 0; const c0 = p.core.length ? p.core[0] : p.own;
+  if (c0 !== p.own && c0 > 1) v += g.c[c0] && g.c[c0].alive ? .08 : .04;
+  const n = g.ix[p.own].size; if (k.n0P == null) k.n0P = n; v += Math.min(.1, Math.max(0, n - Math.max(20, k.n0P * 2.5)) * .0015);
+  if (colC(g)[p.id]) v += .4 * clamp((y - 1770) / 180, 0, 1) * Math.max(0, 1.15 - p.dev) * (p.rel === k.rel ? .6 : 1);
+  return v; }
+/* AoH2: parte do territorio que o perdedor mantem na capitulacao */
+/* modos de "último reino de pé" (Reino IOS e regional): sem nascimentos nem alianças, então o fim de jogo aperta as regras do AoH2 conforme restam poucos */
+const lastK = g => !g.scn || g.scn.kind === 'reg';
+function nAlive(g) { if (g._nVt !== g.turn || g._nV == null) { g._nVt = g.turn; g._nV = g.c.filter(o => o.alive && o.id > 1).length; } return g._nV; }
+const endT = g => lastK(g) && g.turn >= 960 ? (nAlive(g) <= 4 ? 2 : nAlive(g) <= 10 ? 1 : 0) : 0; /* so depois de 80 anos: antes disso o mapa ainda esta se formando */
+function capLeft(g) { const e = endT(g); return e === 2 ? 0 : e === 1 ? .2 : AOH.capLeft; }
+/* com poucos reinos o cansaço da guerra baixa a barra da rendição com o tempo (duelo final decide) */ const capDef = (g, age) => endT(g) === 2 ? Math.max(.1, .5 - (age || 0) * .003) : endT(g) ? .5 : AOH.capDef, capAgg = (g, age) => capDef(g, age) * AOH.capAgg / AOH.capDef, truceT = g => endT(g) === 2 ? 48 : endT(g) ? 72 : AOH.truce;
+/* provincias ocupadas encadeadas ao territorio do vencedor por terra ou por um porto dele */
+function contigOcc(g, occ, wn) { const sel = new Set(), m = g.map, ok = i => sel.has(i) || wn.includes(g.p[i].own); let ch = true;
+  while (ch) { ch = false; for (const p of occ) { if (sel.has(p.id)) continue; if (m.neigh[p.id].some(ok) || (m.sea[p.id] || []).some(i => wn.includes(g.p[i].own) && g.p[i].b.port)) { sel.add(p.id); ch = true; } } }
+  return occ.filter(p => sel.has(p.id)); }
+/* acerto de fronteira: pedacos de ate 3 provincias isolados da capital no mesmo continente, de povo estrangeiro, cercados por um vizinho (ou, num tratado, quase cercados pelo antigo inimigo) passam para ele */
+function consolidate(g, ids, peace) { const m = g.map, lm = landM(g), list = ids ? [...ids] : g.c.filter(k => k.alive && k.id > 1).map(k => k.id); let moved = 0;
+  for (const x of list) { const K = g.c[x]; if (!K || !K.alive || x < 2 || isH(g, x) || K.cap < 0 || g.p[K.cap].own !== x) continue; const S_ = g.ix[x]; if (!S_ || S_.size < 2) continue;
+    const seen = new Set(), comps = []; for (const i of S_) { if (seen.has(i)) continue; const q = [i], cp = []; seen.add(i); while (q.length) { const y = q.pop(); cp.push(y); for (const n of m.neigh[y]) if (!seen.has(n) && g.p[n].own === x) { seen.add(n); q.push(n); } } comps.push(cp); }
+    if (comps.length < 2) continue;
+    for (const cp of comps) { if (cp.length > 3 || cp.includes(K.cap) || lm[cp[0]] !== lm[K.cap]) continue;
+      if (cp.some(i => g.p[i].ctrl !== x || g.p[i].won != null) || cp.every(i => (g.p[i].core.length ? g.p[i].core[0] : x) === x)) continue;
+      const cnt = {}; let tot = 0, bad = false; for (const i of cp) { for (const n of m.neigh[i]) { const o = g.p[n].own; if (o === x) continue; if (o < 2) { bad = true; break; } cnt[o] = (cnt[o] || 0) + 1; tot++; } if (bad) break; } if (bad || !tot) continue;
+      const ks = Object.keys(cnt).map(Number).sort((u, v) => cnt[v] - cnt[u]), b = ks[0];
+      if (ks.length > 1 && !(peace && ids && ids.has(b) && cp.length <= 2 && cnt[b] * 2 >= tot)) continue;
+      if (!g.c[b] || !g.c[b].alive || atWar(g, x, b)) continue;
+      for (const i of cp) { const p = g.p[i]; p.own = p.ctrl = b; p.st = clamp(p.st - .08, .05, 1); p.q = null; } moved += cp.length;
+      log(g, K.n + ' entregou ' + cp.length + (cp.length === 1 ? ' enclave' : ' enclaves') + ' a ' + g.c[b].n + ' num acerto de fronteira.', 'peace', b); } }
+  if (moved) { evict(g); fixCaps(g); } return moved; }
+/* paz nas linhas de frente (AoH2 + cessar-fogo): quem ocupa terra colada ao proprio territorio fica com ela, ate 15% de cada lado; o resto volta */
+function frontPeace(g, w) { const all = w.a.concat(w.b), lim = {}, got = {}; const fr = endT(g) ? .3 : .15, sc0 = endT(g) ? warScore(g, w) : 0, lead = Math.abs(sc0) > .05 ? (sc0 > 0 ? w.a : w.b) : null; /* fim de jogo: so quem vence a frente fica com o que ocupou */ for (const c of all) { lim[c] = Math.max(1, Math.ceil(provs(g, c).length * fr)); got[c] = 0; }
+  let n = 0;
+  for (let pass = 0; pass < 3; pass++) { let ch = 0;
+    for (const p of g.p) { if (p.ctrl === p.own || p.ctrl < 2 || p.own < 2) continue; const ab = w.a.includes(p.ctrl) && w.b.includes(p.own), ba = w.b.includes(p.ctrl) && w.a.includes(p.own); if (!ab && !ba) continue;
+      const L = g.c[p.own], o = p.ctrl; if (lead && !lead.includes(o)) continue; if (got[p.own] == null || got[p.own] >= lim[p.own] || (p.id === L.cap && provs(g, p.own).length > 2)) continue;
+      if (!g.map.neigh[p.id].some(i => g.p[i].own === o) && !(g.map.sea[p.id] || []).some(i => g.p[i].own === o && g.p[i].b.port)) continue;
+      if (p.id === L.cap) L.cap = -1; got[p.own]++; g.c[o].inf += 1; p.own = o; p.st = clamp(p.st - .2, .05, 1); n++; ch++; }
+    if (!ch) break; }
+  const A = g.c[w.a[0]], B = g.c[w.b[0]], big = w.big; if (n) w.big = 0;
+  applyPeace(g, w, 'sq', 'a'); for (const a of w.a) for (const b of w.b) setD(g, a, b, 'truce', truceT(g));
+  if (n && A && B) { consolidate(g, new Set(all), true); const m = 'Paz entre ' + A.n + ' e ' + B.n + ' nas linhas de frente: ' + n + (n === 1 ? ' território mudou' : ' territórios mudaram') + ' de dono.'; log(g, m, 'peace', A.id); if (big || rankTop(g, A.id) || rankTop(g, B.id)) tle(g, 'peace', m, A.id, A.cap); } }
+/* descolonizacao: colonias instaveis viram paises (ou devolvem uma nacao antiga); so onde nascimentos sao permitidos */
+function decolonize(g) { if (!g.scn || g.scn.kind === 'reg' || g.scn.map === 'brazil' || year(g) < 1790) return; const cc = colC(g); let done = 0;
+  const L0 = g.c.filter(k => k.alive && k.id > 1).length; if (g.n0 == null) g.n0 = L0; const yy = year(g), dec = Math.floor(yy / 10), early = yy < 1940; if (g.dcD !== dec) { g.dcD = dec; g.dcK = 0; } const modern = g.startY >= 1990, mx = Math.min(early || modern ? 1 : 2, (early || modern ? 3 : 6) - (g.dcK || 0)); if (mx <= 0) return; /* mundo atual: quase nao ha colonias, so conquistas distantes */
+  for (const k of shuffle(g, g.c.filter(k => k.alive && k.id > 1 && !isH(g, k.id)))) { if (done >= mx || g.c.length >= g.maxC || L0 + done > g.n0 * 1.3) break; const S_ = g.ix[k.id]; if (!S_ || !k.alive) continue;
+    const seen = new Set(); for (const i of [...S_]) { if (!cc[i] || seen.has(i)) continue; const q = [i], cp = []; seen.add(i); while (q.length) { const x = q.pop(); cp.push(x); for (const n of g.map.neigh[x]) if (!seen.has(n) && cc[n] && g.p[n].own === k.id) { seen.add(n); q.push(n); } }
+      const ps = cp.map(j => g.p[j]).filter(p => p.own === k.id && p.ctrl === k.id && p.id !== k.cap); if (!ps.length || ps.some(p => p.colT != null && g.turn - p.colT < 360)) continue; const st = ps.reduce((s, p) => s + p.st, 0) / ps.length; if (st > (early ? .4 : .45) || R(g) > (early ? .15 : .3) || (ps.length < 3 && R(g) > .2)) continue;
+      const seed = ps.slice().sort((a, b) => b.pop - a.pop)[0], c0 = seed.core.length ? seed.core[0] : k.id;
+      if (c0 > 1 && c0 !== k.id && !g.c[c0].alive) { revive(g, c0, seed); g.bN = (g.bN || 0) + 1; done++, g.dcK = (g.dcK || 0) + 1; break; }
+      const h = findHist(g, seed); if (h != null) g.histUsed[h] = 1; const name = h != null ? g.map.hist[h][0] : placeName(g, seed);
+      const nk = addCiv(g, name, Math.max(1, k.tech - 1), { ideo: pick(g, ['rep', 'rep', 'rep', 'dit', 'com']) }); if (seed.rf) { nk.col = seed.rf.col; nk.bands = [seed.rf.col, [245, 243, 235], seed.rf.col]; }
+      const d2 = p => (g.map.cx[p.id] - g.map.cx[seed.id]) ** 2 + (g.map.cy[p.id] - g.map.cy[seed.id]) ** 2, grab = ps.sort((a, b) => d2(a) - d2(b)).slice(0, 30);
+      for (const p of grab) { p.own = p.ctrl = nk.id; p.core = p.core.concat([nk.id]); p.st = .6; delete p.a[REB]; p.rf = null; p.a[nk.id] = Math.max(p.a[nk.id] || 0, Math.round(p.pop * .02)); cc[p.id] = 0; } nk.cap = seed.id;
+      const war = ['dit', 'fas', 'com'].includes(k.ideo) || R(g) < .35, m = war ? nk.n + ' pegou em armas pela independência, contra ' + nN(k.n) + '.' : k.n + ' concedeu a independência ' + aN(nk.n) + '.';
+      log(g, m, 'rev', nk.id); tle(g, 'indep', m, nk.id, seed.id); if (war) declareWarSafe(g, nk.id, k.id, 'guerra de independência'); else { setD(g, nk.id, k.id, 'truce', 120); relCh(g, nk.id, k.id, 30); }
+      g.bN = (g.bN || 0) + 1; done++, g.dcK = (g.dcK || 0) + 1; break; } }
+  if (done) { evict(g); fixCaps(g); } }
+/* imperio grande, feito de povos conquistados e instavel racha: devolve uma nacao antiga ou explode em guerra civil */
+function overext(g) { if (!g.scn || g.scn.kind === 'reg') return; let n = 0;
+  for (const k of g.c) { if (n >= 2) break; if (!k.alive || k.id < 2 || isH(g, k.id) || wmCount(g, k.id)) continue; const ps = provs(g, k.id); if (ps.length < 12) continue;
+    let f = 0, st = 0; for (const p of ps) { st += p.st; if (p.core.length && p.core[0] !== k.id) f++; } const s = f / ps.length; st /= ps.length; if (s <= .5 || st > .62 || R(g) > .01 + .12 * (s - .5)) continue;
+    const cand = ps.filter(p => p.id !== k.cap && p.ctrl === k.id && p.core.length && p.core[0] > 1 && p.core[0] !== k.id && !g.c[p.core[0]].alive).sort((a, b) => a.st - b.st);
+    if (cand.length && canBirth(g, k)) { revive(g, cand[0].core[0], cand[0]); n++; } else { const c0 = g.c.length; civilWar(g, k); if (g.c.length > c0) n++; } } }
+/* vassalos: com o tempo e boas relacoes sao anexados; se o suserano esta em guerra ou e odiado, proclamam independencia */
+function vasTick(g) { for (const v of g.c) { if (!v.alive || v.id < 2 || v.lord == null) continue; const L = g.c[v.lord]; if (!L || !L.alive) { v.lord = null; continue; } if (v.vasT == null) v.vasT = g.turn; const r = g.rel[v.id][L.id];
+    if (!isH(g, v.id) && !isH(g, L.id) && g.turn - v.vasT >= 300 && r > 50 && !wmCount(g, v.id) && R(g) < .12) { const n = provs(g, v.id).length; for (const p of provs(g, v.id)) { p.own = L.id; if (p.ctrl === v.id) p.ctrl = L.id; } g.p.forEach(p => { if (p.a[v.id]) { p.a[L.id] = (p.a[L.id] || 0) + p.a[v.id]; delete p.a[v.id]; } }); const m = L.n + ' anexou o vassalo ' + v.n + ' (' + n + (n === 1 ? ' província).' : ' províncias).'); log(g, m, 'big', L.id); tle(g, 'unif', m, L.id, L.cap); continue; }
+    if (isH(g, v.id)) continue; const lw = wmCount(g, L.id) > 0, pr = pw(g, v.id) / (pw(g, L.id) + 1);
+    if ((lw && (pr > .5 || r < -30) && R(g) < .25) || (r < -60 && R(g) < .05)) { v.lord = null; relCh(g, v.id, L.id, -35); const m = v.n + ' proclamou independência ' + deN(L.n) + '.'; log(g, m, 'pol', v.id); tle(g, 'indep', m, v.id, v.cap); if (!lw && !isH(g, L.id) && R(g) < .5) declareWarSafe(g, L.id, v.id, 'guerra de independência'); } }
+  checkDead(g); }
+/* coalizao (AoH2/EU): quem conquista demais (influencia alta) une os vizinhos; sem aliancas no mapa, so as relacoes pioram */
+function coalTick(g) { if (g.turn % 12 !== 6) return; const nA = noAl(g);
+  const hs = g.c.filter(k => k.alive && k.id > 1 && k.inf >= 35 && (g.ix[k.id] || { size: 0 }).size >= Math.max(12, (k.n0P || 1e9) * 1.25) && /* so quem cresceu de verdade */ (k.coalT || 0) <= g.turn).sort((a, b) => b.inf - a.inf).slice(0, 2);
+  for (const X of hs) { const nb = new Set(); for (const i of g.ix[X.id]) for (const n of g.map.neigh[i]) { const o = g.p[n].own; if (o > 1 && o !== X.id) nb.add(o); }
+    const mem = [...nb].map(i => g.c[i]).filter(o => o.alive && !isH(g, o.id) && !friendly(g, o.id, X.id) && o.lord == null && g.rel[o.id][X.id] < 15), pX = pw(g, X.id) + 1, pM = mem.reduce((s, o) => s + pw(g, o.id), 0);
+    if (mem.length < 2 || pM < pX * .4) continue; X.coalT = g.turn + 120;
+    for (const o of mem) relCh(g, o.id, X.id, -15); for (let i = 0; i < mem.length; i++) for (let j = i + 1; j < mem.length; j++) relCh(g, mem[i].id, mem[j].id, 12);
+    if (nA) { log(g, 'Os vizinhos ' + deN(X.n) + ' se uniram contra seu expansionismo.', 'dip', X.id); continue; }
+    let id = Object.keys(g.al).map(Number).find(i => g.al[i].coal === X.id); if (id == null) { id = g.alN++; g.al[id] = { n: ('Coalizão contra ' + nN(X.n)).slice(0, 48), m: [], lead: null, coal: X.id, t0: g.turn }; }
+    const A = g.al[id]; for (const o of mem) if (o.ally == null && !A.m.some(x => atWar(g, x, o.id))) { o.ally = id; A.m.push(o.id); } if (A.lead == null || !A.m.includes(A.lead)) A.lead = A.m[0];
+    for (let i = 0; i < mem.length; i++) for (let j = i + 1; j < mem.length; j++) if (!sameAl(g, mem[i].id, mem[j].id) && !atWar(g, mem[i].id, mem[j].id)) setD(g, mem[i].id, mem[j].id, 'dp', 60);
+    if (!A.m.length) { delete g.al[id]; continue; } cleanAl(g);
+    const m = 'Nasce a ' + A.n + ': ' + mem.slice(0, 5).map(o => o.n).join(', ') + (mem.length > 5 ? ' e outros' : '') + '.'; log(g, m, 'big', X.id); tle(g, 'al', m, mem[0].id, X.cap); } }
+
 /* ---------- TURNO EM PARTES (TELA FLUIDA) ---------- */
 const preAI = new WeakMap();
 function beginAI(g) { buildCache(g); preAI.set(g, { q: shuffle(g, g.c.filter(k => k.alive && k.id > 1 && !isH(g, k.id))), i: 0 }); }
 function stepAI(g, ms) { const s = preAI.get(g); if (!s) return true; const t = Date.now(); while (s.i < s.q.length) { const k = s.q[s.i++]; if (k.alive) aiTurn(g, k); if (Date.now() - t > ms) break; } if (s.i >= s.q.length) { s.done = true; return true; } return false; }
 
-root.Engine = { natives, expedition, tleAll, bord, LAWS, LW, setLaw, tradeSign, tradeCut, embargo, SPY, spyChance, spyOp, beginAI, stepAI, scoreParts, playerTreaty, S, setGov, allCreate, allJoin, allInvite, allKick, predictWar, nukeStrike, TITLE, newGame: o => { if (o.scn) { const g = newScenario(o); relInit(g, root.MAPS[g.scn.map] || root.MAPS[o.scn.map]); return g; } setRelig(false); return newGame(o); }, RELIG_R, INV, investCity, cityCost, foreignInvest, nationalize, foundCity, cityTier, setHumans, passTurn, HIST_BR_N: () => HIST_BR.length,  save, load, endTurn, TER, IDEO, RELIG, AGES, BLD, WONDERS, SKILLS, DIS, NEU, REB, stats, income, atWar, friendly, hasD, setD, dip, canEnter, canDeclare, declareWar, action, recruit, disband, order, build, demolish, wonder, colonize, invest, assimilate, festival, loan, repay, moveCap, setIdeo, spendSkill, releaseVassal, leaveAlliance, playerPeace, warScore, answer, console_, rank, score, techCost, ageName, dateStr, year, fmt, links, pw, armyOf, provs, wmCount, recruitCost, reachOwn, TERc: TER, log, relCh };
+root.Engine = { deN, emN, aN, artN, techM, defM, natives, expedition, tleAll, bord, LAWS, LW, setLaw, tradeSign, tradeCut, embargo, SPY, spyChance, spyOp, beginAI, stepAI, scoreParts, playerTreaty, S, setGov, allCreate, allJoin, allInvite, allKick, predictWar, nukeStrike, TITLE, newGame: o => { if (o.scn) { const g = newScenario(o); relInit(g, root.MAPS[g.scn.map] || root.MAPS[o.scn.map]); return g; } setRelig(false); return newGame(o); }, RELIG_R, INV, investCity, cityCost, foreignInvest, nationalize, foundCity, cityTier, setHumans, passTurn, HIST_BR_N: () => HIST_BR.length,  save, load, endTurn, TER, IDEO, RELIG, AGES, BLD, WONDERS, SKILLS, DIS, NEU, REB, stats, income, atWar, friendly, hasD, setD, dip, canEnter, canDeclare, declareWar, action, recruit, disband, order, build, demolish, wonder, colonize, invest, assimilate, festival, loan, repay, moveCap, setIdeo, spendSkill, releaseVassal, leaveAlliance, playerPeace, warScore, answer, console_, rank, score, techCost, ageName, dateStr, year, fmt, links, pw, armyOf, provs, wmCount, recruitCost, reachOwn, TERc: TER, log, relCh };
 })(typeof window !== 'undefined' ? window : globalThis);
