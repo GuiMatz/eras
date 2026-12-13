@@ -8,20 +8,20 @@ window.POSTS = {
     dead: ['Este é o último comunicado de {A}. Foi uma honra.', 'Perdemos a guerra, mas não perdemos a memória.', 'Um dia {A} voltará. Guardem a bandeira.', 'Obrigado a todos que lutaram até o fim.', 'Fechando a conta oficial do governo. Adeus.', 'Fomos pequenos no mapa e gigantes na coragem.', 'Ninguém apaga a história de {A}.', 'Desliguem as luzes do palácio quando saírem.', 'Não era o final que eu queria escrever.', 'O mapa ficou mais pobre hoje.', 'Último post: cuidem uns dos outros.', 'Saio do governo, mas {A} não sai de mim.'],
     indep: ['Hoje somos livres!', 'Nasce uma nova bandeira: {A}.', 'O povo decidiu o próprio destino.', 'Primeiro dia de {A} independente. Que dia!', 'Obrigado a cada cidadão que acreditou.', 'Nossa constituição sai na semana que vem. Prometo.', 'Já mandamos fazer as camisas da seleção.', 'Ninguém mais decide por nós.', 'Agora sim temos hino, bandeira e dívida própria.', 'Liberdade não tem preço, mas o novo governo precisa de impostos.', 'O mundo agora tem que nos chamar pelo nome: {A}.', 'Do nada viramos país. Ainda estou processando.', 'Aos vizinhos: queremos paz, comércio e respeito.', 'Feriado nacional decretado. Merecido.'],
     back: ['Voltamos, e para ficar.', 'Nossa bandeira tremula de novo.', 'Disseram que {A} tinha acabado. Erraram.', 'Depois de tanto tempo, estamos em casa.', 'A história nos devolveu o que era nosso.', 'Reabrindo o palácio. Alguém tem a chave?', '{A} renasceu. Avisem os livros de história.', 'Quem riu do nosso fim agora vai ver o recomeço.', 'Nunca deixamos de existir no coração do povo.', 'Voltei. Sentiram falta?'],
-    cup: ['É CAMPEÃO!', 'O mundo é nosso, pelo menos no futebol.', 'Feriado nacional decretado.', 'Que time! Que país! {A} campeão do mundo!', 'Vou receber a seleção no palácio. Todo mundo convidado.', 'Chorei. Não tenho vergonha.', 'A taça vem para {A}!', 'Melhor dia do meu mandato, sem discussão.', 'Quem disse que não dava? DEU!', 'Obrigado, seleção. Vocês uniram o país.', 'Desfile em carro aberto amanhã às 10h.', 'Isso aqui vale mais que qualquer eleição.', 'Ainda sem voz de tanto gritar.', 'Agora quero ver falarem mal do nosso técnico.'],
+    cup: ['É CAMPEÃO!', 'O mundo é nosso, pelo menos no futebol.', 'Feriado nacional decretado.', 'Que time! Que país! {A} no topo do mundo!', 'Vou receber a seleção no palácio. Todo mundo convidado.', 'Chorei. Não tenho vergonha.', 'A taça vem para {A}!', 'Melhor dia do meu mandato, sem discussão.', 'Quem disse que não dava? DEU!', 'Obrigado, seleção. Vocês uniram o país.', 'Desfile em carro aberto amanhã às 10h.', 'Isso aqui vale mais que qualquer eleição.', 'Ainda sem voz de tanto gritar.', 'Agora quero ver falarem mal do nosso técnico.'],
     elec: ['Obrigado pela confiança!', 'A democracia venceu.', 'Agora é trabalhar.', 'Vou governar para todos, inclusive para quem não votou em mim.', 'Foram meses de campanha. Agora começa o trabalho de verdade.', 'Prometi e vou cumprir. Anotem.', 'Recebi a ligação do adversário. Respeito.', 'Primeira reunião de governo marcada para amanhã cedo.', 'O povo de {A} falou alto hoje.', 'Não vou decepcionar vocês.', 'Ganhamos! Agora ninguém dorme até arrumar o país.', 'Votem sempre. A democracia agradece.', 'Esse resultado é de cada eleitor de {A}.'],
     gov: ['Tempos novos chegaram.', 'Mudança de rumo.', 'O antigo regime caiu. Comunicado em breve.', 'A ordem será restabelecida.', 'Não foi um golpe, foi uma correção de rota.', 'Peço paciência. A transição será rápida.', 'Novas regras para {A} a partir de hoje.', 'Quem estava no poder já saiu pelos fundos.', 'O povo pediu mudança e ela veio.', 'Os jornais podem continuar circulando. Por enquanto.', 'A constituição está passando por uma revisão profunda.', 'Agora quem manda aqui sou eu.'],
     cat: ['Toda a nossa solidariedade às vítimas.', 'Vamos reconstruir.', 'Equipes de resgate já estão no local.', 'Decretei luto oficial de três dias.', 'Nenhum cidadão de {A} será abandonado.', 'Liberamos verba de emergência para as áreas atingidas.', 'Agradeço a ajuda dos países vizinhos.', 'Visitei a região hoje. A situação é grave.', 'Vamos sair disso mais fortes.', 'Doações podem ser feitas nos postos oficiais.'],
     nuke: ['O mundo nunca mais será o mesmo.', 'Inaceitável.', 'Assumo a responsabilidade por esta decisão.', 'Não tivemos escolha. {B} não nos deu escolha.', 'Rezem por todos nós.', 'Que esta seja a última vez na história.'],
     peace: ['A paz foi assinada.', 'Chega de guerra.', 'Hoje nossos soldados voltam para casa.', 'Acordo assinado com {B}. Não foi fácil.', 'Ninguém venceu de verdade. Mas a paz venceu.', 'Agora é hora de reconstruir {A}.', 'Aperto de mão histórico com {B}.', 'Paz não é fraqueza, é coragem.', 'Os termos foram duros, mas o país sobrevive.', 'Mandei abrir as fronteiras para o comércio de novo.'],
-    unif: ['Juntos somos mais fortes.', 'Um só povo, uma só bandeira.', 'A unificação é o maior dia da nossa história.', 'Bem-vindos à nova {A}.', 'Sonhávamos com isso há gerações.', 'Agora ninguém nos separa.'],
+    unif: ['Juntos somos mais fortes.', 'Um só povo, uma só bandeira.', 'A unificação é o maior dia da nossa história.', 'Bem-vindos a um novo capítulo de {A}.', 'Sonhávamos com isso há gerações.', 'Agora ninguém nos separa.'],
     spy: ['Isso é um escândalo diplomático.', 'Exigimos explicações.', 'Espiões? Que espiões? Nunca vi.', 'Nossa inteligência só estava fazendo turismo.', 'Vamos investigar até o fim.', 'Expulsamos os diplomatas de {B}.', 'Quem espiona vizinho não merece confiança.', 'Sem comentários sobre assuntos de inteligência.']
   },
   rival: {
     oly: ['Parabéns, {A}. Mas o doping vai ser investigado.', 'Ano que vem a gente ganha mais.', 'Quadro de medalhas não é tudo.', 'Belos jogos, {A}.'],
     space: ['Parabéns a {A}. Nós chegamos lá em breve.', 'Isso foi só propaganda.', 'Espaço é de todos, {A}.', 'Corrida espacial? Aceitamos o desafio.'],
     rel: ['Respeitamos a decisão de {A}.', 'Interessante mudança em {A}.'],
-    war: ['{A} cometeu um erro histórico ao atacar {B}.', 'Pedimos cessar-fogo imediato entre {A} e {B}.', 'Estamos acompanhando a situação em {B} com preocupação.', 'Isso não vai acabar bem para {A}.', 'Toda a nossa solidariedade ao povo de {B}.', 'Que vergonha, {A}.', 'Ofereço meu país como mediador entre {A} e {B}.', 'Mais uma guerra. O mundo não aprende.', 'Já reforçamos nossas fronteiras. Só por precaução.', 'Alguém avisa {A} que estamos no século {Y}?'],
+    war: ['{A} cometeu um erro histórico ao atacar {B}.', 'Pedimos cessar-fogo imediato entre {A} e {B}.', 'Estamos acompanhando a situação em {B} com preocupação.', 'Isso não vai acabar bem para {A}.', 'Toda a nossa solidariedade ao povo de {B}.', 'Que vergonha, {A}.', 'Ofereço meu país como mediador entre {A} e {B}.', 'Mais uma guerra. O mundo não aprende.', 'Já reforçamos nossas fronteiras. Só por precaução.', 'Alguém avisa {A} que estamos no século {S}?'],
     dead: ['Descanse em paz, {A}.', 'Fim de uma era. {A} entra para os livros.', 'Sentiremos falta da comida de {A}.', 'Mais uma bandeira que some do mapa.', 'Quem será o próximo?', 'O mundo perdeu um pedaço da sua história.'],
     indep: ['Damos as boas-vindas a {A} ao mundo!', 'Reconhecemos oficialmente {A}.', 'Isso vai dar problema.', 'Mais um país para decorar no mapa.', 'Boa sorte, {A}. Vão precisar.', 'Primeira visita oficial a {A} já marcada.'],
     back: ['{A} voltou? Interessante.', 'Bem-vindos de volta, {A}.', 'Os livros de geografia vão ter que ser reescritos.', 'Ninguém esperava a volta de {A}.'],
@@ -31,7 +31,7 @@ window.POSTS = {
     cat: ['Toda a nossa ajuda para {A}.', 'Enviamos equipes de resgate para {A}.', 'Força, {A}!', 'O mundo está com {A} neste momento difícil.'],
     nuke: ['{A} cruzou a linha que nunca deveria ser cruzada.', 'Sanções totais contra {A}. Agora.', 'Isso é o fim da diplomacia.', 'Que o mundo nunca esqueça o que {A} fez.'],
     peace: ['Finalmente paz entre {A} e {B}.', 'Que essa paz dure.', 'Bom acordo. Agora é cumprir.', 'Já era hora.'],
-    unif: ['{A} ficou grande demais.', 'Unificação? Isso preocupa os vizinhos.', 'Parabéns ao novo {A}.'],
+    unif: ['{A} ficou grande demais.', 'Unificação? Isso preocupa os vizinhos.', 'Parabéns, {A}. Os vizinhos estão atentos.'],
     spy: ['Todo mundo espiona, {A} só foi pego.', 'Amadores.', 'Que feio, {A}.', 'Se fosse a gente, ninguém descobria.']
   },
   pop: {
@@ -58,11 +58,78 @@ window.POSTS = {
   mix: {
     pop: [['Sinceramente,', 'Alguém me explica:', 'Gente,', 'Opinião impopular:', 'Fato:', 'Vou falar e vou ser cancelado:', 'Bom dia, mas', 'Só eu acho que', 'Atualização:', 'Minha mãe disse que', 'Ninguém fala disso, mas', 'Urgente:', 'Pensando aqui:', 'Hoje no trabalho só se falava disso:', 'Não sou economista, mas'],
       ['o preço do pão em {A}', 'o trânsito de {A}', 'o novo ministro', 'a seleção de {A}', 'o discurso do presidente', 'a internet de {A}', 'o salário mínimo', 'a fila do posto de saúde', 'o imposto novo', 'a oposição', 'o hino de {A}', 'a previsão do tempo', 'o exército de {A}', 'a novela das nove', 'o aluguel', 'a escola do meu filho', 'o aeroporto novo', 'a reforma da previdência', 'o preço da gasolina', 'o metrô', 'a última pesquisa eleitoral', 'o jornal da noite', 'a conta de luz', 'o embaixador estrangeiro', 'o feriado de amanhã'],
-      ['tá um absurdo.', 'melhorou, admito.', 'é uma piada.', 'nunca esteve tão bom.', 'precisa ser investigado.', 'virou meme.', 'é culpa do governo anterior.', 'me deu vontade de mudar de país.', 'é o orgulho da nação.', 'ninguém aguenta mais.', 'foi a melhor notícia do ano.', 'deveria ser assunto do Congresso.']],
+      ['tá um absurdo.', 'melhorou, admito.', 'é uma piada.', 'nunca esteve tão {bom|boa}.', 'precisa ser {investigado|investigada}.', 'virou meme.', 'é culpa do governo anterior.', 'me deu vontade de mudar de país.', 'é o orgulho da nação.', 'ninguém aguenta mais.', 'foi a melhor notícia do ano.', 'deveria ser assunto do Congresso.']],
     lead: [['Hoje anunciamos', 'Com orgulho apresento', 'Determinei', 'Acabo de aprovar', 'Prometido e cumprido:', 'Atenção, {A}:', 'Grande dia:', 'Conversei com o ministro e decidimos'],
       ['um novo hospital', 'mais verba para as escolas', 'a nova ponte', 'um acordo com os vizinhos', 'o corte de impostos para pequenos negócios', 'o programa de casas populares', 'a modernização do exército', 'o novo porto', 'a reforma da saúde', 'bolsas para estudantes', 'a ferrovia nacional', 'o combate à corrupção', 'a nova estação de energia', 'o plano contra a pobreza', 'investimentos no interior', 'a vacinação em massa', 'a nova moeda forte', 'a liberação do comércio exterior', 'o maior estádio do país', 'internet grátis nas praças'],
       ['para todo o povo de {A}.', 'Isso é só o começo.', 'Quem duvidou, vai ver.', 'Ninguém fez isso antes.', 'Nosso governo trabalha.', 'Contem comigo.', 'O futuro chegou.', 'Sem aumento de imposto.', 'Obrigado a todos que ajudaram.', 'Agora é fiscalizar.']]
   },
   nick: ['ana', 'joao', 'maria', 'pedro', 'lucas', 'julia', 'rafa', 'bia', 'carlos', 'fernanda', 'gabi', 'thiago', 'leo', 'duda', 'marcos', 'paula', 'vini', 'camila', 'igor', 'luiza', 'tio_ze', 'vovo_neide', 'zezinho', 'patriota', 'cidadao', 'opiniao', 'torcedor', 'observador', 'realista', 'critico'],
   tags: ['', '', '', ' #{A}', ' #Urgente', ' #Política', ' #Mundo{Y}', ' #Opinião', ' #Notícias', ' #FicaADica', ' #Eras', ' #SóAqui']
+};
+/* epidemias e anexações (o vencedor fala, em vez de lamentar a queda que ele mesmo causou) */
+Object.assign(window.POSTS.lead, {
+  dz: ['Ativamos o plano de emergência sanitária.', 'Hospitais de campanha já estão montados.', 'Peço que todos sigam as orientações das autoridades de saúde.', 'Vamos vencer esta doença com ciência e calma.', 'Fronteiras com controle sanitário a partir de hoje.', 'Nenhum doente ficará sem atendimento.'],
+  annex: ['A integração de {A} começa hoje. A ordem está garantida.', 'Os moradores de {A} terão os mesmos direitos que os nossos cidadãos.', 'Não houve vencedores felizes. Houve um fim necessário.', 'Nossas tropas ficam apenas o tempo necessário para garantir a paz.']
+});
+Object.assign(window.POSTS.rival, { dz: ['Enviamos médicos e vacinas para {A}.', 'Fronteira com {A} sob vigilância sanitária.', 'Toda a nossa solidariedade ao povo de {A}.', 'A cooperação internacional é o único caminho.'] });
+Object.assign(window.POSTS.pop, { dz: ['Fila no posto de saúde dando volta no quarteirão.', 'Máscara de novo? Lá vamos nós.', 'Minha avó já pegou e já se curou. Força!', 'Escolas fechadas por duas semanas.', 'Quem tiver sintomas, fique em casa.', 'Os enfermeiros merecem um monumento.'] });
+/* nomes de usuário por cultura (a Rede Social deixa de ter só apelidos brasileiros) */
+window.POSTS.nickC = {
+  pt: ['ana', 'joao', 'maria', 'pedro', 'lucas', 'julia', 'rafa', 'bia', 'carlos', 'fernanda', 'gabi', 'thiago', 'duda', 'marcos', 'camila', 'tio_ze', 'vovo_neide'],
+  es: ['sofia', 'mateo', 'valentina', 'santi', 'lucia', 'diego', 'camila_r', 'javi', 'carmen', 'pablo', 'isa', 'fer_g', 'nacho', 'marisol'],
+  en: ['emma_j', 'liam', 'olivia', 'noah_b', 'ava', 'jack', 'mia_k', 'ethan', 'chloe', 'sam_w', 'grace', 'tom_h', 'katie', 'ben'],
+  fr: ['camille', 'louis', 'manon', 'hugo', 'lea', 'jules', 'chloe_m', 'theo', 'ines', 'mathis', 'aminata', 'moussa', 'awa'],
+  it: ['giulia', 'marco', 'francesca', 'luca_b', 'chiara', 'matteo', 'sara', 'andrea', 'elena', 'gianni'],
+  de: ['lena', 'jonas', 'mia', 'finn', 'hannah', 'lukas', 'anna_s', 'felix', 'marie', 'paul_k', 'daan', 'sanne', 'jesper'],
+  sl: ['anya', 'dmitri', 'olga', 'pavel', 'katya', 'ivan', 'natasha', 'marek', 'zofia', 'tomas', 'milena', 'jakub', 'oksana'],
+  no: ['astrid', 'erik', 'ingrid', 'lars', 'freja', 'oskar', 'sigrid', 'mikkel', 'aino', 'eetu'],
+  gr: ['eleni', 'giorgos', 'maria_k', 'nikos', 'sofia_p', 'kostas'],
+  ar: ['ahmed', 'fatima', 'omar', 'layla', 'youssef', 'mariam', 'karim', 'nour', 'hassan', 'salma', 'tariq', 'amira'],
+  tr: ['elif', 'mehmet', 'zeynep', 'emre', 'aylin', 'burak', 'aigerim', 'nurlan', 'dilnoza', 'rustam'],
+  fa: ['sara_r', 'reza', 'maryam', 'ali_m', 'shirin', 'dariush', 'nilufar', 'farid'],
+  in: ['priya', 'arjun', 'ananya', 'rohan', 'kavya', 'vikram', 'sana', 'imran', 'nusrat', 'rahim'],
+  zh: ['xiaoming', 'lili', 'weiwei', 'jun_l', 'meilin', 'hao', 'yuxin', 'chen_w'],
+  ja: ['yuki', 'haruto', 'sakura', 'ren', 'aoi', 'sota', 'hina'],
+  ko: ['jiwoo', 'minjun', 'seoyeon', 'hyun', 'jiyoung', 'taeyang'],
+  sea: ['linh', 'minh', 'anh_t', 'somchai', 'nok', 'putri', 'budi', 'siti', 'jose_p', 'maria_c'],
+  af: ['amara', 'kwame', 'zanele', 'chidi', 'wanjiru', 'tendai', 'abebe', 'fatou', 'kofi', 'thandi', 'jabari', 'nia']
+};
+/* antes da internet: pronunciamentos, proclamações e o que se comenta nas praças. {A} país do autor, {B} outro país */
+window.POSTS.era = {
+  who: { old: ['Um mercador', 'Uma tecelã', 'Um soldado veterano', 'Um camponês', 'Uma estalajadeira', 'Um escriba', 'Um pescador', 'Uma lavadeira', 'Um ferreiro', 'Um peregrino', 'Uma parteira', 'Um oleiro'], press: ['Carta de um leitor', 'Carta de uma leitora', 'Um comerciante', 'Uma professora', 'Um operário', 'Uma costureira', 'Um ferroviário', 'Um estudante'] },
+  lead: {
+    war: ['Que os exércitos de {A} marchem. A honra do reino assim exige.', 'Declaramos guerra a {B}. Que cada cidadão cumpra o seu dever.', 'Não buscamos esta guerra, mas não fugiremos dela.', 'Convoco os homens de {A} a defender a pátria.', 'A paciência de {A} terminou. {B} responderá pelas suas ofensas.'],
+    peace: ['A paz foi selada. Que os campos voltem a ser semeados.', 'Assinamos a paz com {B}. Os soldados voltam para casa.', 'Encerramos a guerra com honra.', 'Que este tratado dure mais do que os que o assinaram.'],
+    dead: ['Este é o último decreto de {A}. Guardem a nossa memória.', 'Caímos, mas a história de {A} não será apagada.', 'Entrego as chaves da capital. Que o povo seja poupado.'],
+    indep: ['Proclamamos hoje a liberdade de {A}.', 'Nenhum senhor estrangeiro governará mais esta terra.', 'Hoje {A} passa a decidir o próprio destino.'],
+    back: ['{A} reergue a sua bandeira.', 'Depois de anos de jugo, voltamos a ser donos de nós mesmos.'],
+    gov: ['Um novo governo assume em {A}. A ordem será mantida.', 'O antigo regime caiu. Comunicaremos as novas leis em breve.', 'Que ninguém ouse perturbar a paz desta nação.'],
+    elec: ['Agradeço a confiança dos eleitores de {A}.', 'Governarei para todos, inclusive para os que não me escolheram.', 'O voto falou. Agora é trabalhar.'],
+    cat: ['Decreto luto em todo o território de {A}.', 'Os celeiros do Estado serão abertos aos atingidos.', 'Reconstruiremos o que a natureza destruiu.'],
+    unif: ['Um só povo, uma só bandeira.', 'A unificação é o maior dia da nossa história.'],
+    spy: ['Exigimos explicações do governo de {B}.', 'Os agentes estrangeiros serão julgados.'],
+    rel: ['O Estado respeitará a fé do povo.', 'Tempos novos para a fé em {A}.'],
+    dz: ['Que as portas da cidade se fechem aos doentes de fora.', 'Médicos e boticários estão convocados.', 'Rezemos e sigamos as ordens de quarentena.'],
+    annex: ['{A} passa a fazer parte do nosso território. A ordem será mantida.', 'Os moradores de {A} serão tratados com justiça.'],
+    nuke: ['Assumo a responsabilidade por esta decisão.', 'Que esta seja a última vez na história.'],
+    space: ['Nossos cientistas fizeram o impossível.', 'O céu não é mais o limite para {A}.'],
+    cup: ['A taça vem para {A}!', 'Que time! A nação inteira comemora.'],
+    oly: ['Que orgulho dos nossos atletas!', 'Cada medalha pertence ao povo de {A}.']
+  },
+  pop: {
+    war: ['Levaram meu filho para o exército. Que volte inteiro.', 'O pão subiu de novo por causa da guerra.', 'Dizem que o inimigo já está perto da fronteira.', 'Guerra é boa para quem não vai lutar.'],
+    peace: ['Enfim a paz. Meu irmão volta para casa.', 'Tanta guerra para isso?', 'Que a colheita deste ano seja melhor.'],
+    dead: ['E agora, a quem pagaremos impostos?', 'A bandeira foi arriada na praça central.', 'Os mapas terão de ser refeitos.'],
+    indep: ['Hoje há festa em todas as praças.', 'Livres! Mas os impostos continuam.'],
+    gov: ['Acordamos e o governo era outro.', 'Melhor não comentar muito por aqui.'],
+    elec: ['Votei, mas não tenho muita esperança.', 'Ganhou o menos pior.'],
+    cat: ['Perdemos a casa, mas estamos vivos.', 'A ajuda demorou demais.'],
+    dz: ['Fecharam o mercado por causa da doença.', 'Três vizinhos de cama. Que Deus nos proteja.', 'Dizem que a peste veio com os navios.'],
+    cup: ['Ninguém trabalhou hoje. Campeões!', 'Gritei até perder a voz.'],
+    spy: ['Espiões no palácio? Parece romance de folhetim.']
+  },
+  gen: {
+    lead: ['Inauguramos hoje uma nova estrada para o interior.', 'Os impostos deste ano serão usados nas obras do porto.', 'Recebemos embaixadores estrangeiros na capital.', 'Decreto a construção de novas escolas.', 'A colheita foi boa. O reino agradece.', 'Visitei as províncias do interior. Que povo trabalhador.', 'O tesouro está em ordem.', 'Ordenei a reforma das muralhas da capital.'],
+    pop: ['O preço do trigo subiu outra vez.', 'A estrada para a capital está intransitável.', 'O coletor de impostos passou de novo.', 'Dizem que o governante adoeceu. Ninguém confirma.', 'Chegou um navio com especiarias ao porto.', 'Feira cheia hoje. Bom sinal.', 'A ponte velha caiu com a chuva.', 'Os soldados da guarnição não pagam a conta na taberna.']
+  }
 };
